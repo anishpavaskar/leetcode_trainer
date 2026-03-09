@@ -42,6 +42,15 @@ html, body, #root {
   background: var(--color-text-secondary);
 }
 
+/* Timer flash animation */
+@keyframes timer-flash {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.3; }
+}
+.timer-flash {
+  animation: timer-flash 0.5s ease-in-out infinite;
+}
+
 /* LeetCode HTML content dark-theme overrides */
 .lc-content {
   color: var(--color-text-primary);

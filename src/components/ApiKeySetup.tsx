@@ -18,12 +18,25 @@ export default function ApiKeySetup({ onComplete }: ApiKeySetupProps) {
   return (
     <div className="h-full flex items-center justify-center bg-bg">
       <div className="w-full max-w-md p-8 border border-border bg-surface">
-        <h1 className="text-xl font-mono font-bold text-text-primary mb-2">
-          LEETCODE TRAINER
+        <h1 className="text-xl font-mono font-bold text-accent mb-1">
+          RECURSE
         </h1>
-        <p className="text-sm text-text-secondary mb-6">
+        <p className="text-xs font-sans italic text-text-secondary mb-4">
+          you keep making the same mistakes until you see them
+        </p>
+        <p className="text-sm text-text-secondary mb-2">
           Paste your Anthropic API key to enable AI diagnosis.
           Stored locally in your browser. Never sent anywhere except Anthropic's API.
+        </p>
+        <p className="text-xs text-text-secondary mb-6">
+          <a
+            href="https://console.anthropic.com/settings/keys"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-accent hover:underline"
+          >
+            Get a key at console.anthropic.com
+          </a>
         </p>
         <input
           type="password"

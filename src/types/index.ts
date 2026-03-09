@@ -24,12 +24,6 @@ export type LeetCodeResult = "Accepted" | "Wrong Answer" | "TLE" | "Runtime Erro
 
 export type AppPhase = "SESSION_START" | "CLASSIFY" | "SOLVE" | "DEBRIEF" | "DIAGNOSIS" | "DASHBOARD";
 
-export interface LeetCodeDetail {
-  content: string;
-  hints: string[];
-  topicTags: string[];
-}
-
 export interface Problem {
   id: string;
   title: string;
@@ -46,6 +40,16 @@ export interface Problem {
   optimalApproach: string;
 }
 
+export interface ScratchpadMetrics {
+  totalCharsTyped: number;
+  lineCount: number;
+  containsExamples: boolean;
+  containsPseudocode: boolean;
+  containsComplexity: boolean;
+  firstEditTimestamp: number;
+  lastEditTimestamp: number;
+}
+
 export interface ProblemAttempt {
   problemId: string;
   title: string;
@@ -59,6 +63,8 @@ export interface ProblemAttempt {
   stuckAt: StuckReason[];
   leetcodeResult: LeetCodeResult;
   code: string;
+  scratchNotes: string;
+  scratchpadMetrics?: ScratchpadMetrics;
   failureMode: FailureMode;
   aiDiagnosis: DiagnosisResult | null;
 }
@@ -71,6 +77,7 @@ export interface DiagnosisResult {
   failureMode: FailureMode;
   lesson: string;
   optimalApproach: string;
+  correctedCode?: string;
 }
 
 export interface Session {

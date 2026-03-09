@@ -41,3 +41,58 @@ export function getApiKey(): string {
 export function saveApiKey(key: string): void {
   localStorage.setItem(SETTINGS_KEY, JSON.stringify({ apiKey: key }));
 }
+
+const PROFILE_KEY = 'xray-profile';
+
+export interface DiagnosticProfile {
+  primaryBottleneck: string;
+  evidence: string;
+  patternWeaknesses: string[];
+  improvementAreas: string;
+  trajectory: 'improving' | 'flat' | 'declining';
+  trajectoryDetail: string;
+  confidence: 'low' | 'medium' | 'high';
+  nextAction: string;
+  problemCount: number;
+  updatedAt: string;
+}
+
+export function getDiagnosticProfile(): DiagnosticProfile | null {
+  const raw = localStorage.getItem(PROFILE_KEY);
+  if (!raw) return null;
+  try {
+    return JSON.parse(raw) as DiagnosticProfile;
+  } catch {
+    return null;
+  }
+}
+
+export function saveDiagnosticProfile(profile: DiagnosticProfile): void {
+  localStorage.setItem(PROFILE_KEY, JSON.stringify(profile));
+}
+
+/** Estimate localStorage usage in bytes */
+export function getStorageUsageBytes(): number {
+  let total = 0;
+  for (let i = 0; i < localStorage.length; i++) {
+    const key = localStorage.key(i);
+    if (key) {
+      total += key.length + (localStorage.getItem(key)?.length || 0);
+    }
+  }
+  return total * 2; // UTF-16 = 2 bytes per char
+}
+
+/** Returns true if storage is above 4MB (typical limit is 5MB) */
+export function isStorageNearFull(): boolean {
+  return getStorageUsageBytes() > 4 * 1024 * 1024;
+}
+
+/** Export all app data as a JSON string */
+export function exportAllData(): string {
+  return JSON.stringify({
+    sessions: getSessions(),
+    profile: getDiagnosticProfile(),
+    exportedAt: new Date().toISOString(),
+  }, null, 2);
+}
