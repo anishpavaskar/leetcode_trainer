@@ -43,6 +43,10 @@ export default function SolvePhase({ problem, onComplete, timerDuration = 1800, 
   const editorScratchRef = useRef<HTMLDivElement>(null);
   const dragging = useRef(false);
 
+  // Confirmation state
+  const [confirming, setConfirming] = useState<'solved' | 'stuck' | 'skipped' | null>(null);
+  const confirmTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
   // Execution state
   const [running, setRunning] = useState(false);
   const [execResult, setExecResult] = useState<ExecutionResult | null>(null);
@@ -77,8 +81,28 @@ export default function SolvePhase({ problem, onComplete, timerDuration = 1800, 
     });
   };
 
+  const requestConfirm = (result: 'solved' | 'stuck' | 'skipped') => {
+    if (confirmTimer.current) clearTimeout(confirmTimer.current);
+    setConfirming(result);
+    confirmTimer.current = setTimeout(() => setConfirming(null), 3000);
+  };
+
+  const cancelConfirm = () => {
+    if (confirmTimer.current) clearTimeout(confirmTimer.current);
+    setConfirming(null);
+  };
+
+  const confirmSubmit = () => {
+    if (confirmTimer.current) clearTimeout(confirmTimer.current);
+    if (confirming) submit(confirming);
+    setConfirming(null);
+  };
+
+  // Cleanup confirm timer on unmount
+  useEffect(() => () => { if (confirmTimer.current) clearTimeout(confirmTimer.current); }, []);
+
   const submitRef = useRef<(() => void) | null>(null);
-  submitRef.current = () => submit('solved');
+  submitRef.current = () => requestConfirm('solved');
 
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
@@ -303,24 +327,46 @@ export default function SolvePhase({ problem, onComplete, timerDuration = 1800, 
 
       {/* Action bar */}
       <div className="flex items-center gap-3 px-5 py-3 border-t border-border bg-bg">
-        <button
-          onClick={() => submit('solved')}
-          className="rounded-md bg-success text-black font-medium text-sm px-5 py-2 cursor-pointer transition-all duration-150 hover:brightness-110"
-        >
-          Solved
-        </button>
-        <button
-          onClick={() => submit('stuck')}
-          className="rounded-md bg-failure text-white font-medium text-sm px-5 py-2 cursor-pointer transition-all duration-150 hover:brightness-110"
-        >
-          Stuck
-        </button>
-        <button
-          onClick={() => submit('skipped')}
-          className="rounded-md border border-white/10 text-text-secondary font-medium text-sm px-5 py-2 cursor-pointer transition-all duration-150 hover:bg-white/5 hover:text-text-primary"
-        >
-          Skip
-        </button>
+        {confirming ? (
+          <>
+            <span className="text-sm text-text-secondary">
+              {confirming === 'solved' ? 'Solved' : confirming === 'stuck' ? 'Stuck' : 'Skip'} &mdash; Are you sure?
+            </span>
+            <button
+              onClick={confirmSubmit}
+              className="rounded-md bg-accent text-black font-medium text-sm px-4 py-2 cursor-pointer transition-all duration-150 hover:brightness-110"
+            >
+              Yes, submit
+            </button>
+            <button
+              onClick={cancelConfirm}
+              className="rounded-md border border-white/10 text-text-secondary font-medium text-sm px-4 py-2 cursor-pointer transition-all duration-150 hover:bg-white/5 hover:text-text-primary"
+            >
+              Cancel
+            </button>
+          </>
+        ) : (
+          <>
+            <button
+              onClick={() => requestConfirm('solved')}
+              className="rounded-md bg-success text-black font-medium text-sm px-5 py-2 cursor-pointer transition-all duration-150 hover:brightness-110"
+            >
+              Solved
+            </button>
+            <button
+              onClick={() => requestConfirm('stuck')}
+              className="rounded-md bg-failure text-white font-medium text-sm px-5 py-2 cursor-pointer transition-all duration-150 hover:brightness-110"
+            >
+              Stuck
+            </button>
+            <button
+              onClick={() => requestConfirm('skipped')}
+              className="rounded-md border border-white/10 text-text-secondary font-medium text-sm px-5 py-2 cursor-pointer transition-all duration-150 hover:bg-white/5 hover:text-text-primary"
+            >
+              Skip
+            </button>
+          </>
+        )}
       </div>
     </div>
   );
