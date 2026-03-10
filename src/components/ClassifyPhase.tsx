@@ -15,11 +15,12 @@ interface ClassifyPhaseProps {
     expectedSpaceComplexity: string;
     scratchNotes: string;
   }) => void;
+  retryInfo?: { date: string; failureMode: string } | null;
 }
 
 const COMPLEXITIES = ['O(1)', 'O(log n)', 'O(n)', 'O(n log n)', 'O(n²)', 'O(n³)', 'O(2^n)', 'O(n!)'];
 
-export default function ClassifyPhase({ problem, scratchNotes, onNotesChange, onSubmit }: ClassifyPhaseProps) {
+export default function ClassifyPhase({ problem, scratchNotes, onNotesChange, onSubmit, retryInfo }: ClassifyPhaseProps) {
   const [selectedPattern, setSelectedPattern] = useState<PatternType | null>(null);
   const [approach, setApproach] = useState('');
   const [timeComplexity, setTimeComplexity] = useState('O(n)');
@@ -60,26 +61,34 @@ export default function ClassifyPhase({ problem, scratchNotes, onNotesChange, on
   }, []);
 
   return (
-    <div className="h-full flex flex-col" ref={containerRef}>
+    <div className="h-full flex flex-col animate-fade-in" ref={containerRef}>
       {/* Top panel: Problem description */}
       <div style={{ height: `${percent}%` }} className="min-h-0 overflow-y-auto p-6">
+        {retryInfo && (
+          <div className="mb-4 px-4 py-3 rounded-lg border border-warning/30 bg-warning/5 flex items-center gap-3">
+            <span className="text-[11px] font-medium text-warning bg-warning/10 rounded-full px-2.5 py-0.5">RETRY</span>
+            <span className="text-sm text-text-secondary">
+              Last attempted on {retryInfo.date}. Failure: <span className="text-failure font-medium">{retryInfo.failureMode}</span>
+            </span>
+          </div>
+        )}
         <div className="mb-4">
           <div className="flex items-baseline gap-3 mb-2">
-            <h2 className="text-lg font-mono font-bold text-text-primary">
+            <h2 className="text-xl font-semibold tracking-tight text-text-primary">
               {problem.title}
             </h2>
             <a
               href={problem.url}
               target="_blank"
               rel="noopener noreferrer"
-              className="text-xs font-mono text-accent hover:underline"
+              className="text-xs text-accent hover:underline"
             >
-              #{problem.lcNumber} ↗
+              #{problem.lcNumber}
             </a>
-            <span className={`text-xs font-mono px-2 py-0.5 border ${
-              problem.difficulty === 'Easy' ? 'text-success border-success' :
-              problem.difficulty === 'Medium' ? 'text-warning border-warning' :
-              'text-failure border-failure'
+            <span className={`text-[11px] font-medium rounded-full px-2.5 py-0.5 ${
+              problem.difficulty === 'Easy' ? 'text-success bg-success/10' :
+              problem.difficulty === 'Medium' ? 'text-warning bg-warning/10' :
+              'text-failure bg-failure/10'
             }`}>
               {problem.difficulty}
             </span>
@@ -91,14 +100,14 @@ export default function ClassifyPhase({ problem, scratchNotes, onNotesChange, on
       {/* Draggable divider */}
       <div
         onMouseDown={handleDragStart}
-        className={`h-1 bg-[#262626] hover:bg-accent ${cursor} shrink-0 transition-colors`}
+        className={`h-px bg-border hover:bg-accent ${cursor} shrink-0 transition-colors`}
       />
 
       {/* Bottom panel: Classification form */}
       <div style={{ height: `${100 - percent}%` }} className="min-h-0 overflow-y-auto p-6">
         {/* Pattern selection */}
         <div className="mb-6">
-          <h3 className="text-xs font-mono text-text-secondary mb-2 uppercase tracking-wider">
+          <h3 className="text-[11px] font-medium text-text-muted mb-3 uppercase tracking-wider">
             Classify the Pattern
           </h3>
           <PatternSelector selected={selectedPattern} onSelect={setSelectedPattern} />
@@ -106,52 +115,52 @@ export default function ClassifyPhase({ problem, scratchNotes, onNotesChange, on
 
         {/* Approach */}
         <div className="mb-6">
-          <h3 className="text-xs font-mono text-text-secondary mb-2 uppercase tracking-wider">
-            Describe Your Approach (2-3 sentences)
+          <h3 className="text-[11px] font-medium text-text-muted mb-3 uppercase tracking-wider">
+            Describe Your Approach
           </h3>
           <textarea
             value={approach}
             onChange={e => setApproach(e.target.value)}
             placeholder="How would you solve this? What data structures? What's the key insight?"
-            className="w-full h-24 px-3 py-2 bg-bg border border-border text-text-primary text-sm font-mono resize-none focus:border-accent focus:outline-none"
+            className="w-full h-24 px-4 py-3 rounded-lg bg-white/[0.03] border border-white/10 text-text-primary text-sm resize-none focus:border-accent focus:outline-none transition-colors duration-150 placeholder:text-text-muted"
           />
         </div>
 
         {/* Scratchpad */}
         <div className="mb-6">
-          <h3 className="text-xs font-mono text-text-secondary mb-2 uppercase tracking-wider">
+          <h3 className="text-[11px] font-medium text-text-muted mb-3 uppercase tracking-wider">
             Scratchpad
           </h3>
           <textarea
             value={scratchNotes}
             onChange={e => onNotesChange(e.target.value)}
             placeholder="Work through examples, trace variables, jot down observations..."
-            className="w-full h-32 px-3 py-2 bg-bg border border-border text-text-primary text-sm font-mono resize-none focus:border-accent focus:outline-none"
+            className="w-full h-32 px-4 py-3 rounded-lg bg-white/[0.03] border border-white/10 text-text-primary text-sm font-mono resize-none focus:border-accent focus:outline-none transition-colors duration-150 placeholder:text-text-muted"
           />
         </div>
 
         {/* Complexity */}
         <div className="flex gap-6 mb-6">
           <div>
-            <h3 className="text-xs font-mono text-text-secondary mb-2 uppercase tracking-wider">
+            <h3 className="text-[11px] font-medium text-text-muted mb-2 uppercase tracking-wider">
               Expected Time
             </h3>
             <select
               value={timeComplexity}
               onChange={e => setTimeComplexity(e.target.value)}
-              className="px-3 py-2 bg-bg border border-border text-text-primary text-sm font-mono focus:border-accent focus:outline-none cursor-pointer"
+              className="px-3 py-2 rounded-md bg-white/[0.03] border border-white/10 text-text-primary text-sm font-mono focus:border-accent focus:outline-none cursor-pointer transition-colors duration-150"
             >
               {COMPLEXITIES.map(c => <option key={c} value={c}>{c}</option>)}
             </select>
           </div>
           <div>
-            <h3 className="text-xs font-mono text-text-secondary mb-2 uppercase tracking-wider">
+            <h3 className="text-[11px] font-medium text-text-muted mb-2 uppercase tracking-wider">
               Expected Space
             </h3>
             <select
               value={spaceComplexity}
               onChange={e => setSpaceComplexity(e.target.value)}
-              className="px-3 py-2 bg-bg border border-border text-text-primary text-sm font-mono focus:border-accent focus:outline-none cursor-pointer"
+              className="px-3 py-2 rounded-md bg-white/[0.03] border border-white/10 text-text-primary text-sm font-mono focus:border-accent focus:outline-none cursor-pointer transition-colors duration-150"
             >
               {COMPLEXITIES.map(c => <option key={c} value={c}>{c}</option>)}
             </select>
@@ -162,9 +171,9 @@ export default function ClassifyPhase({ problem, scratchNotes, onNotesChange, on
         <button
           onClick={handleSubmit}
           disabled={!canSubmit}
-          className="self-start px-6 py-2 bg-accent text-black font-mono font-bold text-sm cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed hover:bg-amber-400"
+          className="rounded-md bg-accent text-black font-medium text-sm px-6 py-2.5 cursor-pointer transition-all duration-150 hover:brightness-110 disabled:opacity-30 disabled:cursor-not-allowed"
         >
-          START SOLVING →
+          Start Solving
         </button>
       </div>
     </div>

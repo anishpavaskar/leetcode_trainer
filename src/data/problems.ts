@@ -1,6 +1,7 @@
 import type { Problem } from '../types';
+import { starterCodes } from './starterCode';
 
-export const problems: Problem[] = [
+const rawProblems: Problem[] = [
   // === Arrays + Hashmaps (Tier 1) ===
   {
     id: "lc-1",
@@ -1708,3 +1709,9 @@ Constraints:
     optimalApproach: "Add non-overlapping before, merge overlapping, add non-overlapping after.",
   },
 ];
+
+// Attach starterCode to each problem from the separate starter code map
+export const problems: Problem[] = rawProblems.map(p => ({
+  ...p,
+  starterCode: starterCodes[p.id],
+}));

@@ -16,19 +16,16 @@ export default function ApiKeySetup({ onComplete }: ApiKeySetupProps) {
   };
 
   return (
-    <div className="h-full flex items-center justify-center bg-bg">
-      <div className="w-full max-w-md p-8 border border-border bg-surface">
-        <h1 className="text-xl font-mono font-bold text-accent mb-1">
+    <div className="h-full flex items-center justify-center bg-bg animate-fade-in">
+      <div className="w-full max-w-sm p-8">
+        <h1 className="text-3xl font-semibold tracking-tight text-accent mb-2">
           RECURSE
         </h1>
-        <p className="text-xs font-sans italic text-text-secondary mb-4">
-          you keep making the same mistakes until you see them
-        </p>
-        <p className="text-sm text-text-secondary mb-2">
+        <p className="text-sm text-text-secondary mb-6 leading-relaxed">
           Paste your Anthropic API key to enable AI diagnosis.
-          Stored locally in your browser. Never sent anywhere except Anthropic's API.
+          Stored locally in your browser.
         </p>
-        <p className="text-xs text-text-secondary mb-6">
+        <p className="text-xs text-text-muted mb-6">
           <a
             href="https://console.anthropic.com/settings/keys"
             target="_blank"
@@ -44,14 +41,14 @@ export default function ApiKeySetup({ onComplete }: ApiKeySetupProps) {
           onChange={e => setKey(e.target.value)}
           onKeyDown={e => e.key === 'Enter' && handleSubmit()}
           placeholder="sk-ant-..."
-          className="w-full px-3 py-2 bg-bg border border-border text-text-primary font-mono text-sm mb-4 focus:border-accent focus:outline-none"
+          className="w-full px-4 py-3 rounded-lg bg-white/[0.03] border border-white/10 text-text-primary font-mono text-sm mb-4 focus:border-accent focus:outline-none transition-colors duration-150"
         />
         <button
           onClick={handleSubmit}
           disabled={!key.trim()}
-          className="w-full py-2 bg-accent text-black font-mono font-bold text-sm cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed hover:bg-amber-400"
+          className="w-full rounded-md bg-accent text-black font-medium text-sm py-3 cursor-pointer transition-all duration-150 hover:brightness-110 disabled:opacity-30 disabled:cursor-not-allowed"
         >
-          START TRAINING →
+          Start Training
         </button>
       </div>
     </div>

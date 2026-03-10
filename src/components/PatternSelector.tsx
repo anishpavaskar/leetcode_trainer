@@ -26,15 +26,15 @@ interface PatternSelectorProps {
 
 export default function PatternSelector({ selected, onSelect }: PatternSelectorProps) {
   return (
-    <div className="grid grid-cols-4 gap-2">
+    <div className="flex flex-wrap gap-2">
       {PATTERNS.map(pattern => (
         <button
           key={pattern}
           onClick={() => onSelect(pattern)}
-          className={`px-3 py-2 text-sm font-mono border transition-colors cursor-pointer ${
+          className={`px-3 py-1.5 text-sm rounded-md transition-all duration-150 cursor-pointer ${
             selected === pattern
-              ? 'bg-accent text-black border-accent font-bold'
-              : 'bg-surface border-border text-text-secondary hover:border-accent hover:text-text-primary'
+              ? 'bg-accent text-black font-medium'
+              : 'bg-white/[0.03] border border-white/10 text-text-secondary hover:border-white/20 hover:text-text-primary'
           }`}
         >
           {pattern}

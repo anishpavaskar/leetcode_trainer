@@ -97,7 +97,7 @@ export default function Timer({ durationSeconds, onTimeUp, isRunning, onTick }: 
 
   return (
     <div
-      className={`font-mono text-5xl font-bold tabular-nums ${colorClass} ${flashClass}`}
+      className={`font-mono text-2xl font-semibold tabular-nums tracking-tight ${colorClass} ${flashClass}`}
     >
       {display}
     </div>

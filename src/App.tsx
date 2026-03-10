@@ -11,8 +11,8 @@ import type {
   FailureMode,
 } from './types';
 import { computeScratchpadMetrics } from './lib/scratchpadMetrics';
-import { getApiKey, saveSession, getRecentSessions, getAllAttempts, saveDiagnosticProfile } from './lib/storage';
-import { selectNextProblem } from './lib/problemSelector';
+import { getApiKey, saveSession, getRecentSessions, getAllAttempts, saveDiagnosticProfile, getSessions } from './lib/storage';
+import { selectNextProblem, selectWeaknessProblems, getRetryableProblemIds } from './lib/problemSelector';
 import { analyzeSolution, generateProfile } from './lib/claude';
 import { problems } from './data/problems';
 import ApiKeySetup from './components/ApiKeySetup';
@@ -21,6 +21,7 @@ import SolvePhase from './components/SolvePhase';
 import DebriefPhase from './components/DebriefPhase';
 import DiagnosisPhase from './components/DiagnosisPhase';
 import Dashboard from './components/Dashboard';
+import RetryPicker from './components/RetryPicker';
 import SessionLog from './components/SessionLog';
 import SettingsModal from './components/SettingsModal';
 
@@ -36,6 +37,9 @@ export default function App() {
   const [problemIndex, setProblemIndex] = useState(0);
   const [showSettings, setShowSettings] = useState(false);
   const [sessionTarget, setSessionTarget] = useState<number | null>(null);
+  const [sessionMode, setSessionMode] = useState<'normal' | 'drill' | 'retry'>('normal');
+  const [problemQueue, setProblemQueue] = useState<Problem[]>([]);
+  const [retryInfo, setRetryInfo] = useState<{ date: string; failureMode: string } | null>(null);
 
   // Current attempt state accumulated across phases
   const [classifyData, setClassifyData] = useState<{
@@ -75,12 +79,42 @@ export default function App() {
 
   // Start a new session — show the "how many problems?" prompt first
   const handleStartSession = useCallback(() => {
+    setSessionMode('normal');
     setPhase('SESSION_START');
   }, []);
+
+  const resetProblemState = () => {
+    setClassifyData(null);
+    setSolveData(null);
+    setScratchNotes('');
+    scratchFirstEdit.current = 0;
+    scratchLastEdit.current = 0;
+    setDiagnosis(null);
+    setDiagnosisError(null);
+    setTutorData({ tutorMessages: 0, tutorTranscript: [] });
+    setRetryInfo(null);
+  };
+
+  const startSessionWith = (queue: Problem[], mode: 'normal' | 'drill' | 'retry') => {
+    const newSession: Session = {
+      sessionId: generateId(),
+      date: new Date().toISOString().split('T')[0],
+      problems: [],
+    };
+    setSession(newSession);
+    setSessionMode(mode);
+    setSessionTarget(queue.length);
+    setProblemQueue(queue.slice(1));
+    setCurrentProblem(queue[0]);
+    setProblemIndex(1);
+    resetProblemState();
+    setPhase('CLASSIFY');
+  };
 
   // Actually begin solving after user picks a target
   const handleBeginSession = useCallback((target: number) => {
     setSessionTarget(target);
+    setSessionMode('normal');
     const newSession: Session = {
       sessionId: generateId(),
       date: new Date().toISOString().split('T')[0],
@@ -94,14 +128,47 @@ export default function App() {
     const problem = selectNextProblem(problems, [], recentSessions, historical);
     setCurrentProblem(problem);
     setProblemIndex(1);
-    setClassifyData(null);
-    setSolveData(null);
-    setScratchNotes('');
-    scratchFirstEdit.current = 0;
-    scratchLastEdit.current = 0;
-    setDiagnosis(null);
-    setDiagnosisError(null);
+    resetProblemState();
+    setProblemQueue([]);
     setPhase('CLASSIFY');
+  }, []);
+
+  // Drill weaknesses — auto-select weak-pattern problems
+  const handleDrillWeaknesses = useCallback(() => {
+    const historical = getAllAttempts();
+    const queue = selectWeaknessProblems(problems, historical, 5);
+    startSessionWith(queue, 'drill');
+  }, []);
+
+  // Retry failures — show the picker
+  const handleRetryFailures = useCallback(() => {
+    setPhase('RETRY_PICKER');
+  }, []);
+
+  // After user picks problems in RetryPicker
+  const handleRetrySelect = useCallback((problemIds: string[]) => {
+    const historical = getAllAttempts();
+    const allSessions = getSessions();
+    const queue = problemIds
+      .map(id => problems.find(p => p.id === id))
+      .filter((p): p is Problem => p !== undefined);
+
+    if (queue.length === 0) {
+      setPhase('DASHBOARD');
+      return;
+    }
+
+    // Find previous attempt info for the first problem
+    const firstId = queue[0].id;
+    const prevAttempt = historical.filter(a => a.problemId === firstId).pop();
+    const prevSession = allSessions.find(s => s.problems.some(p => p.problemId === firstId));
+
+    setRetryInfo(prevAttempt ? {
+      date: prevSession?.date || 'unknown',
+      failureMode: prevAttempt.failureMode,
+    } : null);
+
+    startSessionWith(queue, 'retry');
   }, []);
 
   // Pick next problem within current session
@@ -112,23 +179,45 @@ export default function App() {
       saveSession(session);
       setSession(null);
       setSessionTarget(null);
+      setSessionMode('normal');
+      setProblemQueue([]);
+      setRetryInfo(null);
       setPhase('DASHBOARD');
       return;
     }
-    const recentSessions = getRecentSessions(2);
-    const historical = getAllAttempts();
-    const problem = selectNextProblem(problems, session.problems, recentSessions, historical);
+
+    let problem: Problem;
+    if (problemQueue.length > 0) {
+      // Use queued problems (drill/retry mode)
+      problem = problemQueue[0];
+      setProblemQueue(prev => prev.slice(1));
+
+      // For retry mode, look up previous attempt info
+      if (sessionMode === 'retry') {
+        const historical = getAllAttempts();
+        const allSessions = getSessions();
+        const prevAttempt = historical.filter(a => a.problemId === problem.id).pop();
+        const prevSession = allSessions.find(s => s.problems.some(p => p.problemId === problem.id));
+        setRetryInfo(prevAttempt ? {
+          date: prevSession?.date || 'unknown',
+          failureMode: prevAttempt.failureMode,
+        } : null);
+      } else {
+        setRetryInfo(null);
+      }
+    } else {
+      // Normal mode: select via algorithm
+      const recentSessions = getRecentSessions(2);
+      const historical = getAllAttempts();
+      problem = selectNextProblem(problems, session.problems, recentSessions, historical);
+      setRetryInfo(null);
+    }
+
     setCurrentProblem(problem);
     setProblemIndex(prev => prev + 1);
-    setClassifyData(null);
-    setSolveData(null);
-    setScratchNotes('');
-    scratchFirstEdit.current = 0;
-    scratchLastEdit.current = 0;
-    setDiagnosis(null);
-    setDiagnosisError(null);
+    resetProblemState();
     setPhase('CLASSIFY');
-  }, [session, sessionTarget]);
+  }, [session, sessionTarget, problemQueue, sessionMode]);
 
   // Global Esc handler — close settings if open
   useEffect(() => {
@@ -152,8 +241,12 @@ export default function App() {
     setPhase('SOLVE');
   };
 
-  const handleSolveComplete = (data: NonNullable<typeof solveData> & { scratchNotes?: string }) => {
+  // Tutor data from SolvePhase
+  const [tutorData, setTutorData] = useState<{ tutorMessages: number; tutorTranscript: import('./types').TutorMessage[] }>({ tutorMessages: 0, tutorTranscript: [] });
+
+  const handleSolveComplete = (data: NonNullable<typeof solveData> & { scratchNotes?: string; tutorMessages?: number; tutorTranscript?: import('./types').TutorMessage[] }) => {
     setSolveData(data);
+    setTutorData({ tutorMessages: data.tutorMessages ?? 0, tutorTranscript: data.tutorTranscript ?? [] });
     if (data.scratchNotes !== undefined) handleScratchNotesChange(data.scratchNotes);
     if (data.result === 'skipped') {
       // Skip debrief/diagnosis for skipped problems
@@ -174,6 +267,8 @@ export default function App() {
         scratchpadMetrics: buildScratchMetrics(),
         failureMode: 'RECOGNITION',
         aiDiagnosis: null,
+        tutorMessages: data.tutorMessages ?? 0,
+        tutorTranscript: data.tutorTranscript ?? [],
       };
       const updated = { ...session!, problems: [...session!.problems, attempt] };
       setSession(updated);
@@ -210,6 +305,8 @@ export default function App() {
       code: solveData!.code,
       scratchNotes,
       scratchpadMetrics: metrics,
+      tutorMessages: tutorData.tutorMessages,
+      tutorTranscript: tutorData.tutorTranscript,
     };
 
     // Gather full history: all past attempts + current session's completed attempts
@@ -278,6 +375,9 @@ export default function App() {
     if (session) saveSession(session);
     setSession(null);
     setSessionTarget(null);
+    setSessionMode('normal');
+    setProblemQueue([]);
+    setRetryInfo(null);
     setPhase('DASHBOARD');
   };
 
@@ -286,41 +386,45 @@ export default function App() {
     return <ApiKeySetup onComplete={() => setHasApiKey(true)} />;
   }
 
-  const inSession = phase !== 'DASHBOARD' && phase !== 'SESSION_START';
+  // Compute whether drill/retry buttons should show
+  const allHistorical = getAllAttempts();
+  const hasWeaknesses = allHistorical.length >= 4; // Need some history for meaningful weakness detection
+  const hasFailures = getRetryableProblemIds(allHistorical).length > 0;
+
+  const inSession = phase !== 'DASHBOARD' && phase !== 'SESSION_START' && phase !== 'RETRY_PICKER';
   const isMac = /Mac|iPhone|iPad/.test(navigator.platform);
 
   return (
     <div className="h-screen flex flex-col bg-bg">
       {/* Header */}
-      <header className="flex items-center justify-between px-4 py-2 border-b border-border bg-surface shrink-0">
+      <header className="flex items-center justify-between px-5 h-[52px] border-b border-border bg-bg shrink-0">
         <div className="flex items-center gap-4">
-          <div className="flex items-baseline gap-3">
-            <span className="text-sm font-mono font-bold text-accent">RECURSE</span>
-            <span className="text-[10px] font-sans italic text-text-secondary">you keep making the same mistakes until you see them</span>
-          </div>
+          <span className="text-[16px] font-semibold tracking-[0.05em] text-accent">RECURSE</span>
           {inSession && session && (
-            <span className="text-xs font-mono text-text-secondary">
+            <span className="text-xs text-text-muted">
               {session.date}
             </span>
           )}
         </div>
-        <div className="flex items-center gap-4">
+        <div className="flex items-center gap-3">
           {inSession && session && (
-            <span className="text-xs font-mono text-text-secondary">
-              Problem {problemIndex}{sessionTarget ? ` of ${sessionTarget}` : ''}
-            </span>
+            <div className="flex items-center gap-2 text-xs text-text-secondary">
+              {sessionMode === 'drill' && <span className="text-[11px] font-medium bg-warning/10 text-warning rounded-full px-2.5 py-0.5">DRILL</span>}
+              {sessionMode === 'retry' && <span className="text-[11px] font-medium bg-failure/10 text-failure rounded-full px-2.5 py-0.5">RETRY</span>}
+              <span>Problem {problemIndex}{sessionTarget ? ` / ${sessionTarget}` : ''}</span>
+            </div>
           )}
           {inSession && (
             <button
               onClick={handleEndSession}
-              className="px-3 py-1 text-xs font-mono text-text-secondary border border-border cursor-pointer hover:text-text-primary hover:border-text-secondary"
+              className="rounded-md border border-white/10 text-text-secondary text-xs font-medium px-3 py-1.5 transition-all duration-150 hover:bg-white/5 hover:text-text-primary cursor-pointer"
             >
-              END SESSION
+              End Session
             </button>
           )}
           <button
             onClick={() => setShowSettings(true)}
-            className="text-text-secondary hover:text-text-primary cursor-pointer"
+            className="text-text-muted hover:text-text-secondary transition-colors duration-150 cursor-pointer p-1.5 rounded-md hover:bg-white/5"
             title="Settings"
           >
             <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -337,13 +441,26 @@ export default function App() {
       {/* Main content */}
       <main className="flex-1 min-h-0">
         {phase === 'DASHBOARD' && (
-          <Dashboard onStartSession={handleStartSession} />
+          <Dashboard
+            onStartSession={handleStartSession}
+            onDrillWeaknesses={handleDrillWeaknesses}
+            onRetryFailures={handleRetryFailures}
+            hasWeaknesses={hasWeaknesses}
+            hasFailures={hasFailures}
+          />
         )}
         {phase === 'SESSION_START' && (
           <SessionStartPrompt onSelect={handleBeginSession} onCancel={() => setPhase('DASHBOARD')} />
         )}
+        {phase === 'RETRY_PICKER' && (
+          <RetryPicker
+            failures={getRetryableProblemIds(allHistorical)}
+            onSelect={handleRetrySelect}
+            onCancel={() => setPhase('DASHBOARD')}
+          />
+        )}
         {phase === 'CLASSIFY' && currentProblem && (
-          <ClassifyPhase problem={currentProblem} onSubmit={handleClassifySubmit} scratchNotes={scratchNotes} onNotesChange={handleScratchNotesChange} />
+          <ClassifyPhase problem={currentProblem} onSubmit={handleClassifySubmit} scratchNotes={scratchNotes} onNotesChange={handleScratchNotesChange} retryInfo={retryInfo} />
         )}
         {phase === 'SOLVE' && currentProblem && (
           <SolvePhase problem={currentProblem} onComplete={handleSolveComplete} initialNotes={scratchNotes} />
@@ -375,8 +492,18 @@ export default function App() {
 
       {/* Keyboard hint */}
       {inSession && (
-        <div className="fixed bottom-2 right-3 text-[11px] font-mono text-[#525252] pointer-events-none select-none z-40">
-          {isMac ? '\u2318' : 'Ctrl'}{'\u23ce'} Submit{phase === 'SOLVE' ? '  |  Esc Toggle Problem' : ''}
+        <div className="fixed bottom-3 right-4 text-[11px] text-text-muted pointer-events-none select-none z-40">
+          <span className="inline-flex items-center gap-1.5">
+            <kbd className="px-1.5 py-0.5 rounded border border-white/10 bg-white/[0.03] text-[10px] font-mono">{isMac ? '\u2318' : 'Ctrl'}{'\u23ce'}</kbd>
+            <span>Submit</span>
+            {phase === 'SOLVE' && (
+              <>
+                <span className="text-white/10 mx-1">|</span>
+                <kbd className="px-1.5 py-0.5 rounded border border-white/10 bg-white/[0.03] text-[10px] font-mono">Esc</kbd>
+                <span>Toggle Problem</span>
+              </>
+            )}
+          </span>
         </div>
       )}
 
@@ -434,28 +561,29 @@ function SessionStartPrompt({ onSelect, onCancel }: { onSelect: (n: number) => v
   const [showCustom, setShowCustom] = useState(false);
 
   return (
-    <div className="h-full flex items-center justify-center">
+    <div className="h-full flex items-center justify-center animate-fade-in">
       <div className="text-center max-w-sm">
-        <h2 className="text-lg font-mono font-bold text-text-primary mb-6">How many problems?</h2>
-        <div className="flex gap-3 justify-center mb-4">
+        <h2 className="text-2xl font-semibold tracking-tight text-text-primary mb-2">How many problems?</h2>
+        <p className="text-sm text-text-secondary mb-8">Choose your session length</p>
+        <div className="flex gap-3 justify-center mb-6">
           {[3, 5, 10].map(n => (
             <button
               key={n}
               onClick={() => onSelect(n)}
-              className="px-6 py-3 border border-border text-text-primary font-mono font-bold text-lg cursor-pointer hover:border-accent hover:text-accent"
+              className="w-16 h-16 rounded-lg border border-white/10 text-text-primary font-semibold text-xl cursor-pointer transition-all duration-150 hover:border-accent hover:text-accent hover:bg-accent/5"
             >
               {n}
             </button>
           ))}
           <button
             onClick={() => setShowCustom(true)}
-            className="px-6 py-3 border border-border text-text-secondary font-mono text-sm cursor-pointer hover:border-accent hover:text-accent"
+            className="w-16 h-16 rounded-lg border border-white/10 text-text-muted text-sm cursor-pointer transition-all duration-150 hover:border-accent hover:text-accent hover:bg-accent/5"
           >
             Custom
           </button>
         </div>
         {showCustom && (
-          <div className="flex gap-2 justify-center mb-4">
+          <div className="flex gap-2 justify-center mb-6">
             <input
               type="number"
               min={1}
@@ -466,21 +594,21 @@ function SessionStartPrompt({ onSelect, onCancel }: { onSelect: (n: number) => v
                 if (e.key === 'Enter' && Number(custom) > 0) onSelect(Number(custom));
               }}
               placeholder="e.g. 7"
-              className="w-20 px-3 py-2 bg-bg border border-border text-text-primary font-mono text-sm text-center focus:border-accent focus:outline-none"
+              className="w-20 px-3 py-2.5 rounded-md bg-white/[0.03] border border-white/10 text-text-primary font-mono text-sm text-center focus:border-accent focus:outline-none transition-colors duration-150"
               autoFocus
             />
             <button
               onClick={() => { if (Number(custom) > 0) onSelect(Number(custom)); }}
               disabled={!custom || Number(custom) <= 0}
-              className="px-4 py-2 bg-accent text-black font-mono font-bold text-sm cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed hover:bg-amber-400"
+              className="rounded-md bg-accent text-black font-medium text-sm px-5 py-2.5 cursor-pointer transition-all duration-150 hover:brightness-110 disabled:opacity-30 disabled:cursor-not-allowed"
             >
-              GO
+              Go
             </button>
           </div>
         )}
         <button
           onClick={onCancel}
-          className="text-xs font-mono text-text-secondary hover:text-text-primary cursor-pointer"
+          className="text-sm text-text-muted hover:text-text-secondary cursor-pointer transition-colors duration-150"
         >
           Cancel
         </button>

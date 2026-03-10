@@ -1,4 +1,4 @@
-import type { DiagnosisResult, ProblemAttempt, Problem } from '../types';
+import type { DiagnosisResult, ProblemAttempt, Problem, TutorMessage } from '../types';
 import type { DiagnosticProfile } from './storage';
 import { getApiKey } from './storage';
 import { preAnalyze } from './ruleEngine';
@@ -84,9 +84,62 @@ function parseJSON<T>(text: string): T {
   }
 }
 
+const TUTOR_SYSTEM = `You are a Socratic coding tutor. The user is solving a LeetCode problem. NEVER give the full solution or complete code. Instead:
+- If they ask "what pattern is this?" → give a one-word hint, then ask what made them consider other patterns
+- If they ask about approach → ask them what they've tried first, then nudge toward the right direction
+- If they're stuck on implementation → point to the specific line/concept that's wrong, don't rewrite it
+- If they ask you to just give them the answer → refuse and ask a guiding question instead
+Keep responses under 3 sentences. Be direct but helpful.`;
+
+export async function callTutor(
+  problem: Problem,
+  currentCode: string,
+  conversation: TutorMessage[],
+): Promise<string> {
+  const apiKey = getApiKey();
+  if (!apiKey) throw new Error('No API key configured.');
+
+  const contextPrompt = `PROBLEM: ${problem.title} (#${problem.lcNumber})
+DESCRIPTION: ${problem.description}
+CONSTRAINTS: ${problem.constraints}
+
+USER'S CURRENT CODE:
+${currentCode}`;
+
+  const messages = [
+    { role: 'user' as const, content: contextPrompt },
+    { role: 'assistant' as const, content: 'I can see the problem and your code. What would you like help with?' },
+    ...conversation.map(m => ({ role: m.role, content: m.content })),
+  ];
+
+  const response = await fetch('https://api.anthropic.com/v1/messages', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'x-api-key': apiKey,
+      'anthropic-version': '2023-06-01',
+      'anthropic-dangerous-direct-browser-access': 'true',
+    },
+    body: JSON.stringify({
+      model: MODEL_DIAGNOSIS,
+      max_tokens: 300,
+      system: TUTOR_SYSTEM,
+      messages,
+    }),
+  });
+
+  if (!response.ok) {
+    const error = await response.text();
+    throw new Error(`Tutor API error (${response.status}): ${error}`);
+  }
+
+  const data = await response.json();
+  return data.content[0].text;
+}
+
 export async function analyzeSolution(
   problem: Problem,
-  attempt: Omit<ProblemAttempt, 'failureMode' | 'aiDiagnosis'>,
+  attempt: Omit<ProblemAttempt, 'failureMode' | 'aiDiagnosis'> & { tutorMessages?: number; tutorTranscript?: TutorMessage[] },
   history: ProblemAttempt[]
 ): Promise<DiagnosisResult> {
   // Run rule engine first
@@ -167,7 +220,10 @@ RESULT: ${attempt.result}
 WHERE STUCK: ${attempt.stuckAt.join(', ') || 'N/A'}
 LEETCODE RESULT: ${attempt.leetcodeResult}${scratchLine}${ruleIssues}
 
-USER'S SCRATCH NOTES:
+${attempt.tutorMessages && attempt.tutorMessages > 0 ? `TUTOR USAGE: User sent ${attempt.tutorMessages} messages to the tutor during solving.
+TUTOR TRANSCRIPT:
+${(attempt.tutorTranscript || []).map(m => `${m.role.toUpperCase()}: ${m.content}`).join('\n')}
+` : ''}USER'S SCRATCH NOTES:
 ${attempt.scratchNotes || '(none)'}
 
 USER'S CODE (C++):

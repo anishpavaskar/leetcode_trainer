@@ -3,6 +3,10 @@ import { getSessions, getDiagnosticProfile, isStorageNearFull, exportAllData } f
 
 interface DashboardProps {
   onStartSession: () => void;
+  onDrillWeaknesses?: () => void;
+  onRetryFailures?: () => void;
+  hasWeaknesses?: boolean;
+  hasFailures?: boolean;
 }
 
 function handleExport() {
@@ -16,7 +20,7 @@ function handleExport() {
   URL.revokeObjectURL(url);
 }
 
-export default function Dashboard({ onStartSession }: DashboardProps) {
+export default function Dashboard({ onStartSession, onDrillWeaknesses, onRetryFailures, hasWeaknesses, hasFailures }: DashboardProps) {
   const allSessions = getSessions();
   const allAttempts = allSessions.flatMap(s => s.problems);
   const profile = getDiagnosticProfile();
@@ -30,45 +34,63 @@ export default function Dashboard({ onStartSession }: DashboardProps) {
   const trend = computeTrend(allSessions);
 
   return (
-    <div className="h-full overflow-y-auto p-6">
-      <div className="max-w-3xl mx-auto space-y-8">
-        {/* Header + Start button */}
+    <div className="h-full overflow-y-auto p-8 animate-fade-in">
+      <div className="max-w-3xl mx-auto space-y-10">
+        {/* Header + Start buttons */}
         <div className="flex items-center justify-between">
-          <h2 className="text-lg font-mono font-bold text-text-primary">XRAY</h2>
-          <button
-            onClick={onStartSession}
-            className="px-5 py-2 bg-accent text-black font-mono font-bold text-sm cursor-pointer hover:bg-amber-400"
-          >
-            START SESSION
-          </button>
+          <h2 className="text-2xl font-semibold tracking-tight text-text-primary">Overview</h2>
+          <div className="flex gap-2">
+            {hasFailures && onRetryFailures && (
+              <button
+                onClick={onRetryFailures}
+                className="rounded-md border border-failure/30 text-failure font-medium text-sm px-4 py-2 cursor-pointer transition-all duration-150 hover:bg-failure/5"
+              >
+                Retry Failures
+              </button>
+            )}
+            {hasWeaknesses && onDrillWeaknesses && (
+              <button
+                onClick={onDrillWeaknesses}
+                className="rounded-md border border-warning/30 text-warning font-medium text-sm px-4 py-2 cursor-pointer transition-all duration-150 hover:bg-warning/5"
+              >
+                Drill Weaknesses
+              </button>
+            )}
+            <button
+              onClick={onStartSession}
+              className="rounded-md bg-accent text-black font-medium text-sm px-5 py-2 cursor-pointer transition-all duration-150 hover:brightness-110"
+            >
+              Start Session
+            </button>
+          </div>
         </div>
 
         {/* Diagnostic profile from Claude */}
         {profile && (
-          <div className="border border-border bg-surface p-4 space-y-3">
+          <div className="rounded-lg border border-white/6 bg-surface p-5 space-y-3">
             <div className="flex items-center gap-2">
-              <div className="text-xs font-mono text-text-secondary uppercase tracking-wider">Diagnostic Profile</div>
+              <div className="text-[11px] font-medium text-text-muted uppercase tracking-wider">Diagnostic Profile</div>
               {profile.confidence === 'low' && (
-                <span className="text-[10px] font-mono text-warning border border-warning px-1.5 py-0.5">
-                  PRELIMINARY — {profile.problemCount} problems
+                <span className="text-[10px] font-medium text-warning bg-warning/10 rounded-full px-2 py-0.5">
+                  Preliminary — {profile.problemCount} problems
                 </span>
               )}
               {profile.confidence === 'medium' && (
-                <span className="text-[10px] font-mono text-accent border border-accent px-1.5 py-0.5">
+                <span className="text-[10px] font-medium text-accent bg-accent/10 rounded-full px-2 py-0.5">
                   {profile.problemCount} problems
                 </span>
               )}
             </div>
-            <p className="text-sm text-text-primary font-bold leading-relaxed">{profile.primaryBottleneck}</p>
+            <p className="text-sm font-semibold text-text-primary leading-relaxed">{profile.primaryBottleneck}</p>
             <p className="text-sm text-text-secondary leading-relaxed">{profile.evidence}</p>
             {profile.patternWeaknesses.length > 0 && (
               <div className="flex gap-2 flex-wrap">
                 {profile.patternWeaknesses.map(p => (
-                  <span key={p} className="text-xs font-mono text-failure border border-failure px-2 py-0.5">{p}</span>
+                  <span key={p} className="text-[11px] font-medium text-failure bg-failure/10 rounded-full px-2.5 py-0.5">{p}</span>
                 ))}
               </div>
             )}
-            <div className="text-xs font-mono text-text-secondary">
+            <div className="text-xs text-text-secondary">
               Trajectory: <span className={
                 profile.trajectory === 'improving' ? 'text-success' :
                 profile.trajectory === 'declining' ? 'text-failure' :
@@ -78,8 +100,8 @@ export default function Dashboard({ onStartSession }: DashboardProps) {
           </div>
         )}
 
-        {/* Stats row */}
-        <div className="grid grid-cols-4 gap-4">
+        {/* Stats row — large floating numbers */}
+        <div className="grid grid-cols-5 gap-6">
           <StatCard label="Problems" value={String(stats.total)} />
           <StatCard
             label="Solve Rate"
@@ -92,26 +114,31 @@ export default function Dashboard({ onStartSession }: DashboardProps) {
             color={stats.classifyAccuracy >= 50 ? 'text-success' : 'text-failure'}
           />
           <StatCard label="Avg Time" value={`${stats.avgTime}m`} />
+          <StatCard
+            label="Self-Sufficient"
+            value={`${stats.selfSufficiencyRate}%`}
+            color={stats.selfSufficiencyRate >= 70 ? 'text-success' : stats.selfSufficiencyRate >= 40 ? 'text-warning' : 'text-failure'}
+          />
         </div>
 
         {/* Pattern accuracy bars */}
         {Object.keys(classifyAccByPattern).length > 0 && (
           <div>
-            <div className="text-xs font-mono text-text-secondary mb-3 uppercase tracking-wider">Pattern Classification Accuracy</div>
-            <div className="space-y-2">
+            <div className="text-[11px] font-medium text-text-muted mb-4 uppercase tracking-wider">Pattern Classification</div>
+            <div className="space-y-3">
               {Object.entries(classifyAccByPattern)
                 .sort((a, b) => a[1].accuracy - b[1].accuracy)
                 .map(([pattern, { accuracy, correct, total }]) => (
                   <div key={pattern} className="flex items-center gap-3">
-                    <span className="text-xs font-mono text-text-secondary w-36 shrink-0 truncate">{pattern}</span>
-                    <div className="flex-1 h-4 bg-bg border border-border relative">
+                    <span className="text-xs text-text-secondary w-36 shrink-0 truncate">{pattern}</span>
+                    <div className="flex-1 h-1.5 bg-white/[0.04] rounded-full overflow-hidden">
                       <div
-                        className={`h-full ${accuracy >= 60 ? 'bg-success' : accuracy >= 40 ? 'bg-warning' : 'bg-failure'}`}
+                        className={`h-full rounded-full transition-all duration-300 ${accuracy >= 60 ? 'bg-success' : accuracy >= 40 ? 'bg-warning' : 'bg-failure'}`}
                         style={{ width: `${accuracy}%` }}
                       />
                     </div>
-                    <span className="text-xs font-mono text-text-secondary w-20 text-right">
-                      {accuracy}% ({correct}/{total})
+                    <span className="text-xs text-text-muted w-20 text-right tabular-nums">
+                      {accuracy}% <span className="text-text-muted/60">({correct}/{total})</span>
                     </span>
                   </div>
                 ))}
@@ -122,8 +149,8 @@ export default function Dashboard({ onStartSession }: DashboardProps) {
         {/* Failure mode distribution */}
         {Object.keys(stats.failureModes).length > 0 && (
           <div>
-            <div className="text-xs font-mono text-text-secondary mb-3 uppercase tracking-wider">Failure Mode Distribution</div>
-            <div className="space-y-1">
+            <div className="text-[11px] font-medium text-text-muted mb-4 uppercase tracking-wider">Failure Modes</div>
+            <div className="space-y-3">
               {Object.entries(stats.failureModes)
                 .sort((a, b) => b[1] - a[1])
                 .map(([mode, count]) => {
@@ -131,14 +158,14 @@ export default function Dashboard({ onStartSession }: DashboardProps) {
                   const pct = Math.round((count / maxCount) * 100);
                   return (
                     <div key={mode} className="flex items-center gap-3">
-                      <span className="text-xs font-mono text-text-secondary w-32 shrink-0">{mode}</span>
-                      <div className="flex-1 h-4 bg-bg border border-border relative">
+                      <span className="text-xs text-text-secondary w-32 shrink-0">{mode}</span>
+                      <div className="flex-1 h-1.5 bg-white/[0.04] rounded-full overflow-hidden">
                         <div
-                          className={`h-full ${mode === 'CLEAN' ? 'bg-success' : 'bg-warning'}`}
+                          className={`h-full rounded-full transition-all duration-300 ${mode === 'CLEAN' ? 'bg-success' : 'bg-warning'}`}
                           style={{ width: `${pct}%` }}
                         />
                       </div>
-                      <span className="text-xs font-mono text-text-secondary w-8 text-right">{count}</span>
+                      <span className="text-xs text-text-muted w-8 text-right tabular-nums">{count}</span>
                     </div>
                   );
                 })}
@@ -149,21 +176,21 @@ export default function Dashboard({ onStartSession }: DashboardProps) {
         {/* Session history */}
         {allSessions.length > 0 && (
           <div>
-            <div className="text-xs font-mono text-text-secondary mb-3 uppercase tracking-wider">Session History</div>
-            <div className="space-y-1">
+            <div className="text-[11px] font-medium text-text-muted mb-4 uppercase tracking-wider">Session History</div>
+            <div>
               {[...allSessions].reverse().map(s => {
                 const solved = s.problems.filter(p => p.result === 'solved').length;
                 const correct = s.problems.filter(p => p.userPattern === p.actualPattern).length;
                 const solveRate = s.problems.length > 0 ? Math.round((solved / s.problems.length) * 100) : 0;
                 const classifyRate = s.problems.length > 0 ? Math.round((correct / s.problems.length) * 100) : 0;
                 return (
-                  <div key={s.sessionId} className="flex items-center gap-4 py-2 border-b border-border text-xs font-mono">
-                    <span className="text-text-secondary w-24">{s.date}</span>
-                    <span className="text-text-primary">{s.problems.length} problems</span>
-                    <span className={solveRate >= 50 ? 'text-success' : 'text-failure'}>
+                  <div key={s.sessionId} className="flex items-center gap-6 py-2.5 border-b border-white/[0.03] text-sm">
+                    <span className="text-text-muted w-24 tabular-nums">{s.date}</span>
+                    <span className="text-text-secondary">{s.problems.length} problems</span>
+                    <span className={`tabular-nums ${solveRate >= 50 ? 'text-success' : 'text-failure'}`}>
                       {solveRate}% solved
                     </span>
-                    <span className={classifyRate >= 50 ? 'text-success' : 'text-failure'}>
+                    <span className={`tabular-nums ${classifyRate >= 50 ? 'text-success' : 'text-failure'}`}>
                       {classifyRate}% classified
                     </span>
                   </div>
@@ -175,15 +202,15 @@ export default function Dashboard({ onStartSession }: DashboardProps) {
 
         {/* Trend */}
         {trend && (
-          <div className="text-sm font-mono text-text-secondary">
+          <div className="text-sm text-text-secondary">
             {trend}
           </div>
         )}
 
         {/* What to work on next */}
         {profile?.nextAction && (
-          <div className="border border-accent/30 bg-surface p-4">
-            <div className="text-xs font-mono text-accent mb-2 uppercase tracking-wider">What to Work On Next</div>
+          <div className="border-l-2 border-accent pl-4 py-1">
+            <div className="text-[11px] font-medium text-accent mb-2 uppercase tracking-wider">What to Work On Next</div>
             <p className="text-sm text-text-primary leading-relaxed">{profile.nextAction}</p>
             {profile.improvementAreas && (
               <p className="text-xs text-text-secondary mt-2 leading-relaxed">{profile.improvementAreas}</p>
@@ -193,22 +220,22 @@ export default function Dashboard({ onStartSession }: DashboardProps) {
 
         {/* Storage warning */}
         {isStorageNearFull() && (
-          <div className="border border-warning bg-surface p-3 flex items-center justify-between">
-            <span className="text-xs font-mono text-warning">Storage nearly full. Export your data to avoid losing progress.</span>
+          <div className="rounded-lg border border-warning/30 bg-warning/5 p-4 flex items-center justify-between">
+            <span className="text-sm text-warning">Storage nearly full. Export your data to avoid losing progress.</span>
             <button
               onClick={handleExport}
-              className="px-3 py-1 text-xs font-mono font-bold text-black bg-warning cursor-pointer hover:bg-amber-300"
+              className="rounded-md bg-warning text-black font-medium text-sm px-4 py-1.5 cursor-pointer transition-all duration-150 hover:brightness-110"
             >
-              EXPORT
+              Export
             </button>
           </div>
         )}
 
         {/* Data export */}
-        <div className="flex justify-end">
+        <div className="flex justify-end pb-4">
           <button
             onClick={handleExport}
-            className="text-xs font-mono text-text-secondary hover:text-text-primary cursor-pointer"
+            className="text-xs text-text-muted hover:text-text-secondary cursor-pointer transition-colors duration-150"
           >
             Export Data (JSON)
           </button>
@@ -220,17 +247,17 @@ export default function Dashboard({ onStartSession }: DashboardProps) {
 
 function EmptyState({ onStartSession }: { onStartSession: () => void }) {
   return (
-    <div className="h-full flex items-center justify-center">
+    <div className="h-full flex items-center justify-center animate-fade-in">
       <div className="text-center max-w-md">
-        <h2 className="text-xl font-mono font-bold text-text-primary mb-3">XRAY</h2>
+        <h2 className="text-3xl font-semibold tracking-tight text-text-primary mb-3">RECURSE</h2>
         <p className="text-sm text-text-secondary mb-8 leading-relaxed">
           Complete 3 problems to generate your first diagnostic profile.
         </p>
         <button
           onClick={onStartSession}
-          className="px-8 py-3 bg-accent text-black font-mono font-bold text-sm cursor-pointer hover:bg-amber-400"
+          className="rounded-md bg-accent text-black font-medium text-sm px-8 py-3 cursor-pointer transition-all duration-150 hover:brightness-110"
         >
-          START SESSION
+          Start Session
         </button>
       </div>
     </div>
@@ -243,6 +270,7 @@ interface Stats {
   classifyAccuracy: number;
   avgTime: number;
   failureModes: Record<string, number>;
+  selfSufficiencyRate: number;
 }
 
 function computeStats(attempts: ProblemAttempt[]): Stats {
@@ -256,12 +284,16 @@ function computeStats(attempts: ProblemAttempt[]): Stats {
     failureModes[a.failureMode] = (failureModes[a.failureMode] || 0) + 1;
   }
 
+  const withoutTutor = attempts.filter(a => !a.tutorMessages || a.tutorMessages === 0).length;
+  const selfSufficiencyRate = total > 0 ? Math.round((withoutTutor / total) * 100) : 100;
+
   return {
     total,
     solved,
     classifyAccuracy: total > 0 ? Math.round((correctClassify / total) * 100) : 0,
     avgTime,
     failureModes,
+    selfSufficiencyRate,
   };
 }
 
@@ -294,9 +326,9 @@ function computeTrend(sessions: Session[]): string | null {
 
 function StatCard({ label, value, color = 'text-text-primary' }: { label: string; value: string; color?: string }) {
   return (
-    <div className="border border-border bg-surface p-3">
-      <div className="text-xs font-mono text-text-secondary mb-1">{label}</div>
-      <div className={`text-xl font-mono font-bold ${color}`}>{value}</div>
+    <div>
+      <div className={`text-[32px] font-semibold tracking-tight tabular-nums ${color}`}>{value}</div>
+      <div className="text-[11px] text-text-muted uppercase tracking-wider mt-1">{label}</div>
     </div>
   );
 }

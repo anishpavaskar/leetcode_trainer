@@ -24,27 +24,27 @@ export default function SettingsModal({ onClose }: SettingsModalProps) {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60" onClick={onClose}>
-      <div className="w-full max-w-sm p-6 border border-border bg-surface" onClick={e => e.stopPropagation()}>
-        <div className="flex items-center justify-between mb-4">
-          <h3 className="text-sm font-mono font-bold text-text-primary">SETTINGS</h3>
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm" onClick={onClose}>
+      <div className="w-full max-w-sm rounded-xl border border-white/10 bg-surface p-6 shadow-2xl" onClick={e => e.stopPropagation()}>
+        <div className="flex items-center justify-between mb-5">
+          <h3 className="text-sm font-semibold text-text-primary">Settings</h3>
           <button
             onClick={onClose}
-            className="text-text-secondary hover:text-text-primary text-lg cursor-pointer"
+            className="text-text-muted hover:text-text-primary text-lg cursor-pointer transition-colors duration-150 p-1 rounded-md hover:bg-white/5"
           >
             &times;
           </button>
         </div>
 
-        <label className="text-xs font-mono text-text-secondary mb-2 block">Anthropic API Key</label>
+        <label className="text-[11px] font-medium text-text-muted mb-2 block uppercase tracking-wider">Anthropic API Key</label>
         <input
           type="password"
           value={key}
           onChange={e => setKey(e.target.value)}
           placeholder="sk-ant-..."
-          className="w-full px-3 py-2 bg-bg border border-border text-text-primary font-mono text-sm mb-1 focus:border-accent focus:outline-none"
+          className="w-full px-4 py-3 rounded-lg bg-white/[0.03] border border-white/10 text-text-primary font-mono text-sm mb-1.5 focus:border-accent focus:outline-none transition-colors duration-150"
         />
-        <p className="text-[10px] text-text-secondary mb-4">
+        <p className="text-[10px] text-text-muted mb-5">
           <a
             href="https://console.anthropic.com/settings/keys"
             target="_blank"
@@ -58,9 +58,9 @@ export default function SettingsModal({ onClose }: SettingsModalProps) {
         <button
           onClick={handleSave}
           disabled={!key.trim()}
-          className="w-full py-2 bg-accent text-black font-mono font-bold text-sm cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed hover:bg-amber-400"
+          className="w-full rounded-md bg-accent text-black font-medium text-sm py-2.5 cursor-pointer transition-all duration-150 hover:brightness-110 disabled:opacity-30 disabled:cursor-not-allowed"
         >
-          {saved ? 'SAVED' : 'SAVE'}
+          {saved ? 'Saved' : 'Save'}
         </button>
       </div>
     </div>

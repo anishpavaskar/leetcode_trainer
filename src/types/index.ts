@@ -22,7 +22,7 @@ export type StuckReason = "recognition" | "approach" | "implementation" | "debug
 
 export type LeetCodeResult = "Accepted" | "Wrong Answer" | "TLE" | "Runtime Error" | "Didn't Submit";
 
-export type AppPhase = "SESSION_START" | "CLASSIFY" | "SOLVE" | "DEBRIEF" | "DIAGNOSIS" | "DASHBOARD";
+export type AppPhase = "SESSION_START" | "CLASSIFY" | "SOLVE" | "DEBRIEF" | "DIAGNOSIS" | "DASHBOARD" | "RETRY_PICKER";
 
 export interface Problem {
   id: string;
@@ -38,6 +38,7 @@ export interface Problem {
   difficulty: "Easy" | "Medium" | "Hard";
   optimalComplexity: { time: string; space: string };
   optimalApproach: string;
+  starterCode?: string;
 }
 
 export interface ScratchpadMetrics {
@@ -67,6 +68,8 @@ export interface ProblemAttempt {
   scratchpadMetrics?: ScratchpadMetrics;
   failureMode: FailureMode;
   aiDiagnosis: DiagnosisResult | null;
+  tutorMessages: number;
+  tutorTranscript: TutorMessage[];
 }
 
 export interface DiagnosisResult {
@@ -78,6 +81,11 @@ export interface DiagnosisResult {
   lesson: string;
   optimalApproach: string;
   correctedCode?: string;
+}
+
+export interface TutorMessage {
+  role: 'user' | 'assistant';
+  content: string;
 }
 
 export interface Session {

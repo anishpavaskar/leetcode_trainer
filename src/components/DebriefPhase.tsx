@@ -65,9 +65,9 @@ export default function DebriefPhase({ result: initialResult, onSubmit }: Debrie
   }, []);
 
   return (
-    <div className="h-full flex items-center justify-center p-6">
-      <div className="w-full max-w-lg space-y-6">
-        <h2 className="text-lg font-mono font-bold text-text-primary">DEBRIEF</h2>
+    <div className="h-full flex items-center justify-center p-6 animate-fade-in">
+      <div className="w-full max-w-lg space-y-8">
+        <h2 className="text-2xl font-semibold tracking-tight text-text-primary">Debrief</h2>
 
         {/* Result buttons */}
         <div className="flex gap-2">
@@ -81,10 +81,10 @@ export default function DebriefPhase({ result: initialResult, onSubmit }: Debrie
                   setLeetcodeResult('Accepted');
                 }
               }}
-              className={`flex-1 py-3 text-sm font-mono font-bold border cursor-pointer transition-colors ${
+              className={`flex-1 py-3 rounded-lg text-sm font-medium cursor-pointer transition-all duration-150 ${
                 result === value
-                  ? value === 'solved' ? 'bg-success text-black border-success' : 'bg-failure text-white border-failure'
-                  : 'bg-surface border-border text-text-secondary hover:border-text-secondary'
+                  ? value === 'solved' ? 'bg-success text-black' : 'bg-failure text-white'
+                  : 'bg-white/[0.03] border border-white/10 text-text-secondary hover:border-white/20 hover:text-text-primary'
               }`}
             >
               {icon} {label}
@@ -92,10 +92,10 @@ export default function DebriefPhase({ result: initialResult, onSubmit }: Debrie
           ))}
         </div>
 
-        {/* Failure mode — only if not solved */}
+        {/* Failure mode */}
         {needsFailureMode && (
           <div>
-            <h3 className="text-xs font-mono text-text-secondary mb-2 uppercase tracking-wider">
+            <h3 className="text-[11px] font-medium text-text-muted mb-3 uppercase tracking-wider">
               Where did it break down?
             </h3>
             <div className="flex gap-2">
@@ -103,14 +103,14 @@ export default function DebriefPhase({ result: initialResult, onSubmit }: Debrie
                 <button
                   key={key}
                   onClick={() => setFailureMode(key)}
-                  className={`flex-1 py-2 px-1 border cursor-pointer transition-colors ${
+                  className={`flex-1 py-3 px-2 rounded-lg cursor-pointer transition-all duration-150 ${
                     failureMode === key
-                      ? 'bg-warning text-black border-warning'
-                      : 'bg-surface border-border text-text-secondary hover:border-text-secondary'
+                      ? 'bg-warning text-black'
+                      : 'bg-white/[0.03] border border-white/10 text-text-secondary hover:border-white/20'
                   }`}
                 >
-                  <div className="text-xs font-mono font-bold">{label}</div>
-                  <div className="text-[10px] font-mono mt-0.5 opacity-70">{desc}</div>
+                  <div className="text-xs font-medium">{label}</div>
+                  <div className="text-[10px] mt-0.5 opacity-70">{desc}</div>
                 </button>
               ))}
             </div>
@@ -120,11 +120,11 @@ export default function DebriefPhase({ result: initialResult, onSubmit }: Debrie
         {/* LeetCode result + submit */}
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <span className="text-xs font-mono text-text-secondary">LC:</span>
+            <span className="text-xs text-text-muted">LeetCode:</span>
             <select
               value={leetcodeResult}
               onChange={e => setLeetcodeResult(e.target.value as LeetCodeResult)}
-              className="px-2 py-1 bg-bg border border-border text-text-primary text-xs font-mono focus:border-accent focus:outline-none cursor-pointer"
+              className="px-3 py-1.5 rounded-md bg-white/[0.03] border border-white/10 text-text-primary text-xs font-mono focus:border-accent focus:outline-none cursor-pointer transition-colors duration-150"
             >
               {LC_RESULTS.map(r => <option key={r} value={r}>{r}</option>)}
             </select>
@@ -132,9 +132,9 @@ export default function DebriefPhase({ result: initialResult, onSubmit }: Debrie
           <button
             onClick={handleSubmit}
             disabled={!canSubmit}
-            className="px-6 py-2 bg-accent text-black font-mono font-bold text-sm cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed hover:bg-amber-400"
+            className="rounded-md bg-accent text-black font-medium text-sm px-6 py-2.5 cursor-pointer transition-all duration-150 hover:brightness-110 disabled:opacity-30 disabled:cursor-not-allowed"
           >
-            GET DIAGNOSIS
+            Get Diagnosis
           </button>
         </div>
       </div>
