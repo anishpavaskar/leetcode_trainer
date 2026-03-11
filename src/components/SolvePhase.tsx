@@ -45,13 +45,20 @@ export default function SolvePhase({ problem, onComplete, timerDuration = 1800, 
 
   // Confirmation state
   const [confirming, setConfirming] = useState<'solved' | 'stuck' | 'skipped' | null>(null);
+  const [confirmMsg, setConfirmMsg] = useState<string | null>(null);
   const confirmTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Execution state
   const [running, setRunning] = useState(false);
+  const [hasRun, setHasRun] = useState(false);
   const [execResult, setExecResult] = useState<ExecutionResult | null>(null);
   const [execError, setExecError] = useState<string | null>(null);
   const [showOutput, setShowOutput] = useState(false);
+
+  // Output panel resizable
+  const outputContainerRef = useRef<HTMLDivElement>(null);
+  const [outputHeight, setOutputHeight] = useState(200);
+  const outputDragging = useRef(false);
 
   const verticalContainerRef = useRef<HTMLDivElement>(null);
   const { percent: problemPercent, handleDragStart: handleProblemDragStart, cursor: problemCursor } = useDraggable(
@@ -81,8 +88,29 @@ export default function SolvePhase({ problem, onComplete, timerDuration = 1800, 
     });
   };
 
+  const hasExecError = execResult
+    ? (execResult.status.id !== 3 || !!execResult.compile_output)
+    : !!execError;
+
   const requestConfirm = (result: 'solved' | 'stuck' | 'skipped') => {
     if (confirmTimer.current) clearTimeout(confirmTimer.current);
+
+    // For "solved", enforce run-first check
+    if (result === 'solved') {
+      if (!hasRun) {
+        setConfirmMsg('Run your code first to verify it works');
+        confirmTimer.current = setTimeout(() => setConfirmMsg(null), 3000);
+        return;
+      }
+      if (hasExecError) {
+        setConfirmMsg('Your code has errors \u2014 submit anyway?');
+        setConfirming(result);
+        confirmTimer.current = setTimeout(() => { setConfirming(null); setConfirmMsg(null); }, 5000);
+        return;
+      }
+    }
+
+    setConfirmMsg(null);
     setConfirming(result);
     confirmTimer.current = setTimeout(() => setConfirming(null), 3000);
   };
@@ -90,12 +118,14 @@ export default function SolvePhase({ problem, onComplete, timerDuration = 1800, 
   const cancelConfirm = () => {
     if (confirmTimer.current) clearTimeout(confirmTimer.current);
     setConfirming(null);
+    setConfirmMsg(null);
   };
 
   const confirmSubmit = () => {
     if (confirmTimer.current) clearTimeout(confirmTimer.current);
     if (confirming) submit(confirming);
     setConfirming(null);
+    setConfirmMsg(null);
   };
 
   // Cleanup confirm timer on unmount
@@ -142,6 +172,28 @@ export default function SolvePhase({ problem, onComplete, timerDuration = 1800, 
     document.addEventListener('mouseup', onUp);
   }, []);
 
+  const handleOutputDragStart = useCallback((e: React.MouseEvent) => {
+    e.preventDefault();
+    outputDragging.current = true;
+    const startY = e.clientY;
+    const startHeight = outputHeight;
+
+    const onMove = (me: MouseEvent) => {
+      if (!outputDragging.current) return;
+      const delta = startY - me.clientY;
+      setOutputHeight(Math.max(80, Math.min(400, startHeight + delta)));
+    };
+
+    const onUp = () => {
+      outputDragging.current = false;
+      document.removeEventListener('mousemove', onMove);
+      document.removeEventListener('mouseup', onUp);
+    };
+
+    document.addEventListener('mousemove', onMove);
+    document.addEventListener('mouseup', onUp);
+  }, [outputHeight]);
+
   const handleRun = async () => {
     setRunning(true);
     setExecError(null);
@@ -150,16 +202,26 @@ export default function SolvePhase({ problem, onComplete, timerDuration = 1800, 
     try {
       const result = await executeCode(code);
       setExecResult(result);
+      setHasRun(true);
     } catch (err) {
       setExecError(err instanceof Error ? err.message : 'Execution failed');
+      setHasRun(true);
     } finally {
       setRunning(false);
     }
   };
 
+  const copyErrorText = () => {
+    const parts: string[] = [];
+    if (execResult?.compile_output) parts.push(execResult.compile_output);
+    if (execResult?.stderr) parts.push(execResult.stderr);
+    if (execError) parts.push(execError);
+    if (parts.length > 0) navigator.clipboard.writeText(parts.join('\n'));
+  };
+
   return (
     <div className="h-full flex flex-col animate-fade-in">
-      {/* Top bar */}
+      {/* Top bar — title + timer */}
       <div className="flex items-center justify-between px-5 py-2.5 border-b border-border bg-bg">
         <button
           onClick={() => setShowProblem(!showProblem)}
@@ -169,42 +231,12 @@ export default function SolvePhase({ problem, onComplete, timerDuration = 1800, 
           <span>{problem.title}</span>
           <span className="text-text-muted">#{problem.lcNumber}</span>
         </button>
-        <div className="flex items-center gap-3">
-          <button
-            onClick={handleRun}
-            disabled={running}
-            className="rounded-md px-3 py-1.5 text-xs font-medium cursor-pointer transition-all duration-150 bg-success/10 text-success border border-success/20 hover:bg-success/20 disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-1.5"
-          >
-            {running ? (
-              <span className="animate-pulse">Compiling...</span>
-            ) : (
-              <><span>&#9654;</span> Run</>
-            )}
-          </button>
-          <button
-            onClick={() => setShowTutor(!showTutor)}
-            className={`rounded-md px-3 py-1.5 text-xs font-medium cursor-pointer transition-all duration-150 flex items-center gap-1.5 ${
-              showTutor
-                ? 'bg-accent text-black'
-                : 'border border-white/10 text-text-secondary hover:text-text-primary hover:bg-white/5'
-            }`}
-          >
-            Tutor
-            {tutorUserCount > 0 && (
-              <span className={`text-[10px] rounded-full px-1.5 py-0.5 ${
-                showTutor ? 'bg-black/20 text-black' : 'bg-accent/20 text-accent'
-              }`}>
-                {tutorUserCount}
-              </span>
-            )}
-          </button>
-          <Timer
-            durationSeconds={timerDuration}
-            onTimeUp={handleTimeUp}
-            isRunning={true}
-            onTick={handleTick}
-          />
-        </div>
+        <Timer
+          durationSeconds={timerDuration}
+          onTimeUp={handleTimeUp}
+          isRunning={true}
+          onTick={handleTick}
+        />
       </div>
 
       {/* Main content area */}
@@ -221,6 +253,36 @@ export default function SolvePhase({ problem, onComplete, timerDuration = 1800, 
               />
             </>
           )}
+
+          {/* Toolbar row — Run + Tutor buttons */}
+          <div className="flex items-center gap-3 px-4 py-2 border-b border-border bg-bg shrink-0">
+            <button
+              onClick={handleRun}
+              disabled={running}
+              className="rounded-md min-w-[100px] h-9 px-4 text-sm font-medium cursor-pointer transition-all duration-150 bg-[#34d399] text-white hover:brightness-110 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+            >
+              {running ? (
+                <span className="animate-pulse">Compiling...</span>
+              ) : (
+                <><span>&#9654;</span> Run</>
+              )}
+            </button>
+            <button
+              onClick={() => setShowTutor(!showTutor)}
+              className={`rounded-md min-w-[120px] h-9 px-4 text-sm font-medium cursor-pointer transition-all duration-150 flex items-center justify-center gap-2 ${
+                showTutor
+                  ? 'bg-accent text-black'
+                  : 'border border-accent/30 text-accent hover:bg-accent/10'
+              }`}
+            >
+              Tutor
+              <span className={`text-xs rounded-full px-1.5 py-0.5 ${
+                showTutor ? 'bg-black/20 text-black' : 'bg-accent/20 text-accent'
+              }`}>
+                {tutorUserCount}/5
+              </span>
+            </button>
+          </div>
 
           <div className="flex-1 flex flex-col min-h-0">
             <div className="flex-1 flex min-h-0" ref={editorScratchRef}>
@@ -244,10 +306,15 @@ export default function SolvePhase({ problem, onComplete, timerDuration = 1800, 
               </div>
             </div>
 
-            {/* Output panel */}
+            {/* Output panel — resizable */}
             {showOutput && (
-              <div className="shrink-0 border-t border-border bg-code-bg max-h-[150px] overflow-y-auto">
-                <div className="flex items-center justify-between px-4 py-1.5 border-b border-white/[0.03]">
+              <div ref={outputContainerRef} className="shrink-0 border-t border-border bg-code-bg flex flex-col" style={{ height: `${outputHeight}px` }}>
+                {/* Drag handle */}
+                <div
+                  onMouseDown={handleOutputDragStart}
+                  className="h-px bg-border hover:bg-accent cursor-row-resize shrink-0 transition-colors"
+                />
+                <div className="flex items-center justify-between px-4 py-1.5 border-b border-white/[0.03] shrink-0">
                   <div className="flex items-center gap-3">
                     <span className="text-[11px] font-medium text-text-muted uppercase tracking-wider">Output</span>
                     {execResult && (
@@ -264,20 +331,30 @@ export default function SolvePhase({ problem, onComplete, timerDuration = 1800, 
                       <span className="text-[10px] text-text-muted tabular-nums">{Math.round(execResult.memory)}KB</span>
                     )}
                   </div>
-                  <button
-                    onClick={() => { setShowOutput(false); setExecResult(null); setExecError(null); }}
-                    className="text-text-muted hover:text-text-secondary text-xs cursor-pointer transition-colors duration-150"
-                  >
-                    &times;
-                  </button>
+                  <div className="flex items-center gap-2">
+                    {(execError || execResult?.compile_output || execResult?.stderr) && (
+                      <button
+                        onClick={copyErrorText}
+                        className="text-[10px] text-text-muted hover:text-text-secondary cursor-pointer transition-colors duration-150 border border-white/10 rounded px-1.5 py-0.5"
+                      >
+                        Copy error
+                      </button>
+                    )}
+                    <button
+                      onClick={() => { setShowOutput(false); setExecResult(null); setExecError(null); }}
+                      className="text-text-muted hover:text-text-secondary text-xs cursor-pointer transition-colors duration-150"
+                    >
+                      &times;
+                    </button>
+                  </div>
                 </div>
-                <div className="p-3">
+                <div className="flex-1 overflow-y-auto p-3">
                   {running && (
                     <div className="text-xs text-accent animate-pulse font-mono">Compiling and running...</div>
                   )}
                   {execError && (
                     <div className="space-y-2">
-                      <div className="text-xs text-failure font-mono">{execError}</div>
+                      <div className="text-xs text-failure font-mono whitespace-pre-wrap">{execError}</div>
                       <a
                         href={buildGodboltUrl(code)}
                         target="_blank"
@@ -313,7 +390,7 @@ export default function SolvePhase({ problem, onComplete, timerDuration = 1800, 
         {showTutor && (
           <>
             <div className="w-px bg-border shrink-0" />
-            <div className="w-80 shrink-0">
+            <div className="w-[360px] min-w-[320px] shrink-0">
               <TutorPanel
                 problem={problem}
                 currentCode={code}
@@ -327,10 +404,12 @@ export default function SolvePhase({ problem, onComplete, timerDuration = 1800, 
 
       {/* Action bar */}
       <div className="flex items-center gap-3 px-5 py-3 border-t border-border bg-bg">
-        {confirming ? (
+        {confirmMsg && !confirming ? (
+          <span className="text-sm text-warning">{confirmMsg}</span>
+        ) : confirming ? (
           <>
             <span className="text-sm text-text-secondary">
-              {confirming === 'solved' ? 'Solved' : confirming === 'stuck' ? 'Stuck' : 'Skip'} &mdash; Are you sure?
+              {confirmMsg || `${confirming === 'solved' ? 'Solved' : confirming === 'stuck' ? 'Stuck' : 'Skip'} \u2014 Are you sure?`}
             </span>
             <button
               onClick={confirmSubmit}

@@ -118,12 +118,12 @@ export default function TutorPanel({ problem, currentCode, messages, onMessagesC
           onKeyDown={handleKeyDown}
           placeholder="Ask the tutor..."
           disabled={loading}
-          className="flex-1 px-3 py-2 rounded-md bg-white/[0.03] border border-white/10 text-text-primary text-sm focus:border-accent focus:outline-none disabled:opacity-50 transition-colors duration-150 placeholder:text-text-muted"
+          className="flex-1 px-3 h-10 rounded-md bg-white/[0.03] border border-white/10 text-text-primary text-sm focus:border-accent focus:outline-none disabled:opacity-50 transition-colors duration-150 placeholder:text-text-muted"
         />
         <button
           onClick={send}
           disabled={loading || !input.trim()}
-          className="rounded-md bg-accent text-black font-medium text-xs px-4 py-2 cursor-pointer transition-all duration-150 hover:brightness-110 disabled:opacity-30 disabled:cursor-not-allowed"
+          className="rounded-md bg-accent text-black font-semibold text-sm px-5 h-10 cursor-pointer transition-all duration-150 hover:brightness-110 disabled:opacity-30 disabled:cursor-not-allowed"
         >
           Send
         </button>

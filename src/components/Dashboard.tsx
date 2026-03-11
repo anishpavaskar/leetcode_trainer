@@ -34,8 +34,8 @@ export default function Dashboard({ onStartSession, onDrillWeaknesses, onRetryFa
   const trend = computeTrend(allSessions);
 
   return (
-    <div className="h-full overflow-y-auto p-8 animate-fade-in">
-      <div className="max-w-3xl mx-auto space-y-10">
+    <div className="h-full overflow-y-auto p-6 animate-fade-in">
+      <div className="max-w-[1100px] mx-auto px-6 space-y-10">
         {/* Header + Start buttons */}
         <div className="flex items-center justify-between">
           <h2 className="text-2xl font-semibold tracking-tight text-text-primary">Overview</h2>
@@ -67,7 +67,7 @@ export default function Dashboard({ onStartSession, onDrillWeaknesses, onRetryFa
 
         {/* Diagnostic profile from Claude */}
         {profile && (
-          <div className="rounded-lg border border-white/6 bg-surface p-5 space-y-3">
+          <div className="rounded-lg bg-[#18181b] p-6 space-y-3">
             <div className="flex items-center gap-2">
               <div className="text-[11px] font-medium text-text-muted uppercase tracking-wider">Diagnostic Profile</div>
               {profile.confidence === 'low' && (
@@ -101,7 +101,7 @@ export default function Dashboard({ onStartSession, onDrillWeaknesses, onRetryFa
         )}
 
         {/* Stats row — large floating numbers */}
-        <div className="grid grid-cols-5 gap-6">
+        <div className="grid grid-cols-5 gap-8">
           <StatCard label="Problems" value={String(stats.total)} />
           <StatCard
             label="Solve Rate"
@@ -123,21 +123,21 @@ export default function Dashboard({ onStartSession, onDrillWeaknesses, onRetryFa
 
         {/* Pattern accuracy bars */}
         {Object.keys(classifyAccByPattern).length > 0 && (
-          <div>
-            <div className="text-[11px] font-medium text-text-muted mb-4 uppercase tracking-wider">Pattern Classification</div>
-            <div className="space-y-3">
+          <div className="pt-2">
+            <div className="text-[11px] font-medium text-text-secondary mb-5 uppercase tracking-wider">Pattern Classification</div>
+            <div className="space-y-2.5">
               {Object.entries(classifyAccByPattern)
                 .sort((a, b) => a[1].accuracy - b[1].accuracy)
                 .map(([pattern, { accuracy, correct, total }]) => (
                   <div key={pattern} className="flex items-center gap-3">
                     <span className="text-xs text-text-secondary w-36 shrink-0 truncate">{pattern}</span>
-                    <div className="flex-1 h-1.5 bg-white/[0.04] rounded-full overflow-hidden">
+                    <div className="flex-1 h-1 bg-white/[0.04] rounded-full overflow-hidden">
                       <div
                         className={`h-full rounded-full transition-all duration-300 ${accuracy >= 60 ? 'bg-success' : accuracy >= 40 ? 'bg-warning' : 'bg-failure'}`}
                         style={{ width: `${accuracy}%` }}
                       />
                     </div>
-                    <span className="text-xs text-text-muted w-20 text-right tabular-nums">
+                    <span className="text-xs text-text-muted w-24 text-right tabular-nums">
                       {accuracy}% <span className="text-text-muted/60">({correct}/{total})</span>
                     </span>
                   </div>
@@ -148,9 +148,9 @@ export default function Dashboard({ onStartSession, onDrillWeaknesses, onRetryFa
 
         {/* Failure mode distribution */}
         {Object.keys(stats.failureModes).length > 0 && (
-          <div>
-            <div className="text-[11px] font-medium text-text-muted mb-4 uppercase tracking-wider">Failure Modes</div>
-            <div className="space-y-3">
+          <div className="pt-2">
+            <div className="text-[11px] font-medium text-text-secondary mb-5 uppercase tracking-wider">Failure Modes</div>
+            <div className="space-y-2.5">
               {Object.entries(stats.failureModes)
                 .sort((a, b) => b[1] - a[1])
                 .map(([mode, count]) => {
@@ -158,14 +158,14 @@ export default function Dashboard({ onStartSession, onDrillWeaknesses, onRetryFa
                   const pct = Math.round((count / maxCount) * 100);
                   return (
                     <div key={mode} className="flex items-center gap-3">
-                      <span className="text-xs text-text-secondary w-32 shrink-0">{mode}</span>
-                      <div className="flex-1 h-1.5 bg-white/[0.04] rounded-full overflow-hidden">
+                      <span className="text-xs text-text-secondary w-36 shrink-0">{mode}</span>
+                      <div className="flex-1 h-1 bg-white/[0.04] rounded-full overflow-hidden">
                         <div
                           className={`h-full rounded-full transition-all duration-300 ${mode === 'CLEAN' ? 'bg-success' : 'bg-warning'}`}
                           style={{ width: `${pct}%` }}
                         />
                       </div>
-                      <span className="text-xs text-text-muted w-8 text-right tabular-nums">{count}</span>
+                      <span className="text-xs text-text-muted w-24 text-right tabular-nums">{count}</span>
                     </div>
                   );
                 })}
@@ -175,16 +175,16 @@ export default function Dashboard({ onStartSession, onDrillWeaknesses, onRetryFa
 
         {/* Session history */}
         {allSessions.length > 0 && (
-          <div>
-            <div className="text-[11px] font-medium text-text-muted mb-4 uppercase tracking-wider">Session History</div>
+          <div className="pt-2">
+            <div className="text-[11px] font-medium text-text-secondary mb-5 uppercase tracking-wider">Session History</div>
             <div>
-              {[...allSessions].reverse().map(s => {
+              {[...allSessions].reverse().map((s, i) => {
                 const solved = s.problems.filter(p => p.result === 'solved').length;
                 const correct = s.problems.filter(p => p.userPattern === p.actualPattern).length;
                 const solveRate = s.problems.length > 0 ? Math.round((solved / s.problems.length) * 100) : 0;
                 const classifyRate = s.problems.length > 0 ? Math.round((correct / s.problems.length) * 100) : 0;
                 return (
-                  <div key={s.sessionId} className="flex items-center gap-6 py-2.5 border-b border-white/[0.03] text-sm">
+                  <div key={s.sessionId} className={`flex items-center gap-6 py-2.5 border-b border-white/[0.03] text-sm ${i % 2 === 1 ? 'bg-white/[0.01]' : ''}`}>
                     <span className="text-text-muted w-24 tabular-nums">{s.date}</span>
                     <span className="text-text-secondary">{s.problems.length} problems</span>
                     <span className={`tabular-nums ${solveRate >= 50 ? 'text-success' : 'text-failure'}`}>
@@ -209,7 +209,7 @@ export default function Dashboard({ onStartSession, onDrillWeaknesses, onRetryFa
 
         {/* What to work on next */}
         {profile?.nextAction && (
-          <div className="border-l-2 border-accent pl-4 py-1">
+          <div className="border-l-[4px] border-accent pl-5 py-2">
             <div className="text-[11px] font-medium text-accent mb-2 uppercase tracking-wider">What to Work On Next</div>
             <p className="text-sm text-text-primary leading-relaxed">{profile.nextAction}</p>
             {profile.improvementAreas && (
@@ -327,7 +327,7 @@ function computeTrend(sessions: Session[]): string | null {
 function StatCard({ label, value, color = 'text-text-primary' }: { label: string; value: string; color?: string }) {
   return (
     <div>
-      <div className={`text-[32px] font-semibold tracking-tight tabular-nums ${color}`}>{value}</div>
+      <div className={`text-4xl font-semibold tracking-tight tabular-nums ${color}`}>{value}</div>
       <div className="text-[11px] text-text-muted uppercase tracking-wider mt-1">{label}</div>
     </div>
   );
