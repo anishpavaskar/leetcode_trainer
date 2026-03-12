@@ -84,20 +84,24 @@ export default function Timer({ durationSeconds, onTimeUp, isRunning, onTick }: 
   const display = `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
 
   let colorClass = 'text-text-primary';
+  let weightClass = 'font-normal';
   let flashClass = '';
 
   if (remaining <= 60) {
     colorClass = 'text-failure';
+    weightClass = 'font-bold';
     flashClass = 'timer-flash';
   } else if (remaining <= 300) {
     colorClass = 'text-failure';
+    weightClass = 'font-semibold';
   } else if (remaining <= 600) {
     colorClass = 'text-warning';
+    weightClass = 'font-semibold';
   }
 
   return (
     <div
-      className={`font-mono text-2xl font-semibold tabular-nums tracking-tight ${colorClass} ${flashClass}`}
+      className={`font-mono text-2xl ${weightClass} tabular-nums tracking-tight ${colorClass} ${flashClass}`}
     >
       {display}
     </div>

@@ -123,7 +123,7 @@ export default function TutorPanel({ problem, currentCode, messages, onMessagesC
         <button
           onClick={send}
           disabled={loading || !input.trim()}
-          className="rounded-md bg-accent text-black font-semibold text-sm px-5 h-10 cursor-pointer transition-all duration-150 hover:brightness-110 disabled:opacity-30 disabled:cursor-not-allowed"
+          className="rounded-md bg-accent text-white font-semibold text-sm px-5 h-10 cursor-pointer transition-all duration-150 hover:brightness-110 disabled:opacity-30 disabled:cursor-not-allowed"
         >
           Send
         </button>

@@ -58,7 +58,7 @@ export default function SettingsModal({ onClose }: SettingsModalProps) {
         <button
           onClick={handleSave}
           disabled={!key.trim()}
-          className="w-full rounded-md bg-accent text-black font-medium text-sm py-2.5 cursor-pointer transition-all duration-150 hover:brightness-110 disabled:opacity-30 disabled:cursor-not-allowed"
+          className="w-full rounded-md bg-accent text-white font-medium text-sm py-2.5 cursor-pointer transition-all duration-150 hover:brightness-110 disabled:opacity-30 disabled:cursor-not-allowed"
         >
           {saved ? 'Saved' : 'Save'}
         </button>

@@ -312,13 +312,13 @@ export default function SolvePhase({ problem, onComplete, timerDuration = 1800, 
               onClick={() => setShowTutor(!showTutor)}
               className={`rounded-md min-w-[120px] h-9 px-4 text-sm font-medium cursor-pointer transition-all duration-150 flex items-center justify-center gap-2 ${
                 showTutor
-                  ? 'bg-accent text-black'
+                  ? 'bg-accent text-white'
                   : 'border border-accent/30 text-accent hover:bg-accent/10'
               }`}
             >
               Tutor
               <span className={`text-xs rounded-full px-1.5 py-0.5 ${
-                showTutor ? 'bg-black/20 text-black' : 'bg-accent/20 text-accent'
+                showTutor ? 'bg-white/20 text-white' : 'bg-accent/20 text-accent'
               }`}>
                 {tutorUserCount}/5
               </span>
@@ -466,7 +466,7 @@ export default function SolvePhase({ problem, onComplete, timerDuration = 1800, 
             </span>
             <button
               onClick={confirmSubmit}
-              className="rounded-md bg-accent text-black font-medium text-sm px-4 py-2 cursor-pointer transition-all duration-150 hover:brightness-110"
+              className="rounded-md bg-accent text-white font-medium text-sm px-4 py-2 cursor-pointer transition-all duration-150 hover:brightness-110"
             >
               Yes, submit
             </button>
@@ -481,7 +481,7 @@ export default function SolvePhase({ problem, onComplete, timerDuration = 1800, 
           <>
             <button
               onClick={() => requestConfirm('solved')}
-              className="rounded-md bg-success text-black font-medium text-sm px-5 py-2 cursor-pointer transition-all duration-150 hover:brightness-110"
+              className="rounded-md bg-success text-white font-medium text-sm px-5 py-2 cursor-pointer transition-all duration-150 hover:brightness-110"
             >
               Solved
             </button>

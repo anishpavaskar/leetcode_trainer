@@ -90,7 +90,7 @@ export default function DiagnosisPhase({
             {onRetry && (
               <button
                 onClick={onRetry}
-                className="rounded-md bg-accent text-black font-medium text-sm px-5 py-2.5 cursor-pointer transition-all duration-150 hover:brightness-110"
+                className="rounded-md bg-accent text-white font-medium text-sm px-5 py-2.5 cursor-pointer transition-all duration-150 hover:brightness-110"
               >
                 Retry
               </button>
@@ -126,7 +126,7 @@ export default function DiagnosisPhase({
           <span className="text-sm font-medium text-text-primary">
             {diagnosis.correctPattern}
           </span>
-          <span className={`text-lg ${diagnosis.patternCorrect ? 'text-success' : 'text-failure'}`}>
+          <span className={`w-5 h-5 rounded-full flex items-center justify-center text-xs font-bold ${diagnosis.patternCorrect ? 'bg-success/20 text-success' : 'bg-failure/20 text-failure'}`}>
             {diagnosis.patternCorrect ? '\u2713' : '\u2717'}
           </span>
           {!diagnosis.patternCorrect && (
@@ -139,7 +139,7 @@ export default function DiagnosisPhase({
         {/* Failure mode badge */}
         <div>
           <span className={`inline-block text-[11px] font-medium rounded-full px-3 py-1 ${
-            diagnosis.failureMode === 'CLEAN' ? 'text-success bg-success/10' : 'text-failure bg-failure/10'
+            diagnosis.failureMode === 'CLEAN' ? 'text-success bg-success/10' : 'text-text-muted bg-white/[0.04]'
           }`}>
             {diagnosis.failureMode}
           </span>
@@ -227,7 +227,7 @@ export default function DiagnosisPhase({
         <div className="flex gap-3 pt-2">
           <button
             onClick={onNext}
-            className="rounded-md bg-accent text-black font-medium text-sm px-6 py-2.5 cursor-pointer transition-all duration-150 hover:brightness-110"
+            className="rounded-md bg-accent text-white font-medium text-sm px-6 py-2.5 cursor-pointer transition-all duration-150 hover:brightness-110"
           >
             Next Problem
           </button>

@@ -46,7 +46,7 @@ export default function ApiKeySetup({ onComplete }: ApiKeySetupProps) {
         <button
           onClick={handleSubmit}
           disabled={!key.trim()}
-          className="w-full rounded-md bg-accent text-black font-medium text-sm py-3 cursor-pointer transition-all duration-150 hover:brightness-110 disabled:opacity-30 disabled:cursor-not-allowed"
+          className="w-full rounded-md bg-accent text-white font-medium text-sm py-3 cursor-pointer transition-all duration-150 hover:brightness-110 disabled:opacity-30 disabled:cursor-not-allowed"
         >
           Start Training
         </button>

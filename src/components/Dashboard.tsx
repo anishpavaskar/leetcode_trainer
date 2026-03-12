@@ -94,7 +94,7 @@ export default function Dashboard({ onStartSession, onDrillWeaknesses, onRetryFa
             )}
             <button
               onClick={onStartSession}
-              className="rounded-md bg-accent text-black font-medium text-sm px-5 py-2 cursor-pointer transition-all duration-150 hover:brightness-110"
+              className="rounded-md bg-accent text-white font-medium text-sm px-5 py-2 cursor-pointer transition-all duration-150 hover:brightness-110"
             >
               Start Session
             </button>
@@ -103,7 +103,7 @@ export default function Dashboard({ onStartSession, onDrillWeaknesses, onRetryFa
 
         {/* Diagnostic profile from Claude */}
         {profile && (
-          <div className="rounded-lg bg-[#18181b] p-6 space-y-3">
+          <div className="rounded-lg bg-surface border-l-[3px] border-accent p-6 space-y-3">
             <div className="flex items-center gap-2">
               <div className="text-[11px] font-medium text-text-muted uppercase tracking-wider">Diagnostic Profile</div>
               {profile.confidence === 'low' && (
@@ -220,7 +220,7 @@ export default function Dashboard({ onStartSession, onDrillWeaknesses, onRetryFa
                 const solveRate = s.problems.length > 0 ? Math.round((solved / s.problems.length) * 100) : 0;
                 const classifyRate = s.problems.length > 0 ? Math.round((correct / s.problems.length) * 100) : 0;
                 return (
-                  <div key={s.sessionId} className={`flex items-center gap-6 py-2.5 border-b border-white/[0.03] text-sm ${i % 2 === 1 ? 'bg-white/[0.01]' : ''}`}>
+                  <div key={s.sessionId} className={`flex items-center gap-6 py-2.5 border-b border-white/[0.03] text-sm ${i % 2 === 1 ? 'bg-surface/50' : ''}`}>
                     <span className="text-text-muted w-24 tabular-nums">{s.date}</span>
                     <span className="text-text-secondary">{s.problems.length} problems</span>
                     <span className={`tabular-nums ${solveRate >= 50 ? 'text-success' : 'text-failure'}`}>
@@ -245,7 +245,7 @@ export default function Dashboard({ onStartSession, onDrillWeaknesses, onRetryFa
 
         {/* What to work on next */}
         {profile?.nextAction && (
-          <div className="border-l-[4px] border-accent pl-5 py-2">
+          <div className="border-l-[3px] border-accent pl-5 py-2">
             <div className="text-[11px] font-medium text-accent mb-2 uppercase tracking-wider">What to Work On Next</div>
             <p className="text-sm text-text-primary leading-relaxed">{profile.nextAction}</p>
             {profile.improvementAreas && (
@@ -260,7 +260,7 @@ export default function Dashboard({ onStartSession, onDrillWeaknesses, onRetryFa
             <span className="text-sm text-warning">Storage nearly full. Export your data to avoid losing progress.</span>
             <button
               onClick={handleExport}
-              className="rounded-md bg-warning text-black font-medium text-sm px-4 py-1.5 cursor-pointer transition-all duration-150 hover:brightness-110"
+              className="rounded-md bg-warning text-white font-medium text-sm px-4 py-1.5 cursor-pointer transition-all duration-150 hover:brightness-110"
             >
               Export
             </button>
@@ -311,7 +311,7 @@ function EmptyState({ onStartSession }: { onStartSession: () => void }) {
         </p>
         <button
           onClick={onStartSession}
-          className="rounded-md bg-accent text-black font-medium text-sm px-8 py-3 cursor-pointer transition-all duration-150 hover:brightness-110"
+          className="rounded-md bg-accent text-white font-medium text-sm px-8 py-3 cursor-pointer transition-all duration-150 hover:brightness-110"
         >
           Start Session
         </button>
@@ -383,7 +383,7 @@ function computeTrend(sessions: Session[]): string | null {
 function StatCard({ label, value, color = 'text-text-primary' }: { label: string; value: string; color?: string }) {
   return (
     <div>
-      <div className={`text-4xl font-semibold tracking-tight tabular-nums ${color}`}>{value}</div>
+      <div className={`text-[32px] font-semibold tracking-tight tabular-nums ${color}`}>{value}</div>
       <div className="text-[11px] text-text-muted uppercase tracking-wider mt-1">{label}</div>
     </div>
   );

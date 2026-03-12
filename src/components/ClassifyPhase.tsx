@@ -122,7 +122,7 @@ export default function ClassifyPhase({ problem, scratchNotes, onNotesChange, on
             value={approach}
             onChange={e => setApproach(e.target.value)}
             placeholder="How would you solve this? What data structures? What's the key insight?"
-            className="w-full h-24 px-4 py-3 rounded-lg bg-white/[0.03] border border-white/10 text-text-primary text-sm resize-none focus:border-accent focus:outline-none transition-colors duration-150 placeholder:text-text-muted"
+            className="w-full h-24 px-4 py-3 rounded-lg bg-surface border border-white/10 text-text-primary text-sm resize-none focus:border-accent focus:outline-none transition-colors duration-150 placeholder:text-text-muted"
           />
         </div>
 
@@ -135,7 +135,7 @@ export default function ClassifyPhase({ problem, scratchNotes, onNotesChange, on
             value={scratchNotes}
             onChange={e => onNotesChange(e.target.value)}
             placeholder="Work through examples, trace variables, jot down observations..."
-            className="w-full h-32 px-4 py-3 rounded-lg bg-white/[0.03] border border-white/10 text-text-primary text-sm font-mono resize-none focus:border-accent focus:outline-none transition-colors duration-150 placeholder:text-text-muted"
+            className="w-full h-32 px-4 py-3 rounded-lg bg-surface border border-white/10 text-text-primary text-sm font-mono resize-none focus:border-accent focus:outline-none transition-colors duration-150 placeholder:text-text-muted"
           />
         </div>
 
@@ -148,7 +148,7 @@ export default function ClassifyPhase({ problem, scratchNotes, onNotesChange, on
             <select
               value={timeComplexity}
               onChange={e => setTimeComplexity(e.target.value)}
-              className="px-3 py-2 rounded-md bg-white/[0.03] border border-white/10 text-text-primary text-sm font-mono focus:border-accent focus:outline-none cursor-pointer transition-colors duration-150"
+              className="px-3 py-2 rounded-md bg-surface border border-white/10 text-text-primary text-sm font-mono focus:border-accent focus:outline-none cursor-pointer transition-colors duration-150"
             >
               {COMPLEXITIES.map(c => <option key={c} value={c}>{c}</option>)}
             </select>
@@ -160,7 +160,7 @@ export default function ClassifyPhase({ problem, scratchNotes, onNotesChange, on
             <select
               value={spaceComplexity}
               onChange={e => setSpaceComplexity(e.target.value)}
-              className="px-3 py-2 rounded-md bg-white/[0.03] border border-white/10 text-text-primary text-sm font-mono focus:border-accent focus:outline-none cursor-pointer transition-colors duration-150"
+              className="px-3 py-2 rounded-md bg-surface border border-white/10 text-text-primary text-sm font-mono focus:border-accent focus:outline-none cursor-pointer transition-colors duration-150"
             >
               {COMPLEXITIES.map(c => <option key={c} value={c}>{c}</option>)}
             </select>
@@ -171,7 +171,7 @@ export default function ClassifyPhase({ problem, scratchNotes, onNotesChange, on
         <button
           onClick={handleSubmit}
           disabled={!canSubmit}
-          className="rounded-md bg-accent text-black font-medium text-sm px-6 py-2.5 cursor-pointer transition-all duration-150 hover:brightness-110 disabled:opacity-30 disabled:cursor-not-allowed"
+          className="rounded-md bg-accent text-white font-medium text-sm px-6 py-2.5 cursor-pointer transition-all duration-150 hover:brightness-110 disabled:opacity-30 disabled:cursor-not-allowed"
         >
           Start Solving
         </button>

@@ -1,19 +1,20 @@
 @import "tailwindcss";
 
 @theme {
-  --color-bg: #09090b;
-  --color-surface: #18181b;
-  --color-elevated: #27272a;
-  --color-border: rgba(255, 255, 255, 0.06);
-  --color-text-primary: #fafafa;
-  --color-text-secondary: #a1a1aa;
-  --color-text-muted: #52525b;
-  --color-accent: #f59e0b;
-  --color-success: #34d399;
-  --color-failure: #f87171;
-  --color-warning: #f59e0b;
-  --color-info: #60a5fa;
-  --color-code-bg: #0c0c0e;
+  --color-bg: #0d1117;
+  --color-surface: #161b22;
+  --color-elevated: #21262d;
+  --color-border: rgba(240, 246, 252, 0.08);
+  --color-text-primary: #e6edf3;
+  --color-text-secondary: #8b949e;
+  --color-text-muted: #484f58;
+  --color-accent: #388bfd;
+  --color-accent-subtle: rgba(56, 139, 253, 0.1);
+  --color-success: #3fb950;
+  --color-failure: #f85149;
+  --color-warning: #d29922;
+  --color-info: #388bfd;
+  --color-code-bg: #0d1117;
 
   --font-sans: 'Inter', system-ui, sans-serif;
   --font-mono: 'JetBrains Mono', monospace;
@@ -42,11 +43,11 @@ html, body, #root {
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.08);
+  background: rgba(240, 246, 252, 0.06);
   border-radius: 3px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(255, 255, 255, 0.15);
+  background: rgba(240, 246, 252, 0.12);
 }
 
 /* Timer flash animation */
@@ -62,7 +63,7 @@ html, body, #root {
 @keyframes fade-in-up {
   from {
     opacity: 0;
-    transform: translateY(8px);
+    transform: translateY(6px);
   }
   to {
     opacity: 1;
@@ -70,7 +71,7 @@ html, body, #root {
   }
 }
 .animate-fade-in {
-  animation: fade-in-up 200ms ease-out;
+  animation: fade-in-up 200ms ease;
 }
 
 /* Active button press */
@@ -82,7 +83,7 @@ button:active:not(:disabled) {
 .lc-content {
   color: var(--color-text-primary);
   font-family: var(--font-sans);
-  font-size: 14px;
+  font-size: 15px;
   line-height: 1.7;
 }
 
@@ -101,7 +102,7 @@ button:active:not(:disabled) {
 }
 
 .lc-content code {
-  background: var(--color-code-bg);
+  background: var(--color-surface);
   border: 1px solid var(--color-border);
   padding: 1px 5px;
   border-radius: 4px;
@@ -182,7 +183,7 @@ button:active:not(:disabled) {
 
 .lc-content .example-block,
 .lc-content [class*="example"] {
-  background: var(--color-code-bg);
+  background: var(--color-surface);
   border: 1px solid var(--color-border);
   padding: 10px 14px;
   margin: 8px 0;

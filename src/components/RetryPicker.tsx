@@ -90,7 +90,7 @@ export default function RetryPicker({ failures, onSelect, onCancel }: RetryPicke
             >
               <div className={`w-4 h-4 rounded border shrink-0 flex items-center justify-center text-xs transition-all duration-150 ${
                 selected.has(a.problemId)
-                  ? 'border-accent bg-accent text-black'
+                  ? 'border-accent bg-accent text-white'
                   : 'border-white/20'
               }`}>
                 {selected.has(a.problemId) && '✓'}
@@ -103,7 +103,7 @@ export default function RetryPicker({ failures, onSelect, onCancel }: RetryPicke
               </div>
               <span className={`text-[11px] font-medium rounded-full px-2.5 py-0.5 shrink-0 ${
                 a.failureMode === 'RECOGNITION' ? 'bg-failure/10 text-failure' :
-                a.failureMode === 'APPROACH' ? 'bg-amber-500/10 text-amber-400' :
+                a.failureMode === 'APPROACH' ? 'bg-warning/10 text-warning' :
                 'bg-white/5 text-text-muted'
               }`}>
                 {a.failureMode}
@@ -116,7 +116,7 @@ export default function RetryPicker({ failures, onSelect, onCancel }: RetryPicke
           <button
             onClick={() => onSelect(Array.from(selected))}
             disabled={selected.size === 0}
-            className="rounded-md bg-accent text-black font-medium text-sm px-5 py-2.5 transition-all duration-150 hover:brightness-110 cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed"
+            className="rounded-md bg-accent text-white font-medium text-sm px-5 py-2.5 transition-all duration-150 hover:brightness-110 cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed"
           >
             Retry {selected.size > 0 ? `(${selected.size})` : ''}
           </button>

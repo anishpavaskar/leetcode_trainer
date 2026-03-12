@@ -83,7 +83,7 @@ export default function DebriefPhase({ result: initialResult, onSubmit }: Debrie
               }}
               className={`flex-1 py-3 rounded-lg text-sm font-medium cursor-pointer transition-all duration-150 ${
                 result === value
-                  ? value === 'solved' ? 'bg-success text-black' : 'bg-failure text-white'
+                  ? value === 'solved' ? 'bg-success text-white' : 'bg-failure text-white'
                   : 'bg-white/[0.03] border border-white/10 text-text-secondary hover:border-white/20 hover:text-text-primary'
               }`}
             >
@@ -105,7 +105,7 @@ export default function DebriefPhase({ result: initialResult, onSubmit }: Debrie
                   onClick={() => setFailureMode(key)}
                   className={`flex-1 py-3 px-2 rounded-lg cursor-pointer transition-all duration-150 ${
                     failureMode === key
-                      ? 'bg-warning text-black'
+                      ? 'bg-warning text-white'
                       : 'bg-white/[0.03] border border-white/10 text-text-secondary hover:border-white/20'
                   }`}
                 >
@@ -132,7 +132,7 @@ export default function DebriefPhase({ result: initialResult, onSubmit }: Debrie
           <button
             onClick={handleSubmit}
             disabled={!canSubmit}
-            className="rounded-md bg-accent text-black font-medium text-sm px-6 py-2.5 cursor-pointer transition-all duration-150 hover:brightness-110 disabled:opacity-30 disabled:cursor-not-allowed"
+            className="rounded-md bg-accent text-white font-medium text-sm px-6 py-2.5 cursor-pointer transition-all duration-150 hover:brightness-110 disabled:opacity-30 disabled:cursor-not-allowed"
           >
             Get Diagnosis
           </button>

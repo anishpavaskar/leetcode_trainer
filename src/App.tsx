@@ -397,7 +397,7 @@ export default function App() {
   return (
     <div className="h-screen flex flex-col bg-bg">
       {/* Header */}
-      <header className="flex items-center justify-between px-5 h-[52px] border-b border-border bg-bg shrink-0">
+      <header className="flex items-center justify-between px-5 h-12 border-b border-border bg-surface shrink-0">
         <div className="flex items-center gap-4">
           <span className="text-[16px] font-semibold tracking-[0.05em] text-accent">RECURSE</span>
           {inSession && session && (
@@ -600,7 +600,7 @@ function SessionStartPrompt({ onSelect, onCancel }: { onSelect: (n: number) => v
             <button
               onClick={() => { if (Number(custom) > 0) onSelect(Number(custom)); }}
               disabled={!custom || Number(custom) <= 0}
-              className="rounded-md bg-accent text-black font-medium text-sm px-5 py-2.5 cursor-pointer transition-all duration-150 hover:brightness-110 disabled:opacity-30 disabled:cursor-not-allowed"
+              className="rounded-md bg-accent text-white font-medium text-sm px-5 py-2.5 cursor-pointer transition-all duration-150 hover:brightness-110 disabled:opacity-30 disabled:cursor-not-allowed"
             >
               Go
             </button>

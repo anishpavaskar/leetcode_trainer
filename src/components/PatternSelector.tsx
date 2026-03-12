@@ -33,8 +33,8 @@ export default function PatternSelector({ selected, onSelect }: PatternSelectorP
           onClick={() => onSelect(pattern)}
           className={`px-3 py-1.5 text-sm rounded-md transition-all duration-150 cursor-pointer ${
             selected === pattern
-              ? 'bg-accent text-black font-medium'
-              : 'bg-white/[0.03] border border-white/10 text-text-secondary hover:border-white/20 hover:text-text-primary'
+              ? 'bg-accent-subtle border border-accent text-accent font-medium'
+              : 'border border-white/[0.15] text-text-secondary hover:border-white/20 hover:text-text-primary'
           }`}
         >
           {pattern}
