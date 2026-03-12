@@ -391,21 +391,6 @@ function EloHeroCard({ rating, trajectory, diagnostics, confusion, thinking, rec
     }
   };
 
-  if (rating.totalAttempts === 0) {
-    return (
-      <div className="rounded-lg bg-surface border border-white/[0.06] p-6">
-        <div className="flex items-center gap-4">
-          <div className="text-[64px] font-bold tracking-tight text-text-muted elo-pulse leading-none">???</div>
-          <div>
-            <div className="text-[11px] font-medium text-text-muted uppercase tracking-wider mb-1">Estimated Rating</div>
-            <p className="text-sm text-text-secondary">Complete 3 rated problems to get your Elo estimate.</p>
-          </div>
-        </div>
-      </div>
-    );
-  }
-
-  const isLow = rating.confidence === 'low';
   const progressPct = Math.max(0, Math.min(100, ((rating.rating - 800) / (2400 - 800)) * 100));
   const percentile = getPercentile(rating.rating);
 
@@ -418,7 +403,7 @@ function EloHeroCard({ rating, trajectory, diagnostics, confusion, thinking, rec
   const recentTrajectory = trajectory.slice(-8);
 
   return (
-    <div className={`rounded-lg bg-surface border border-white/[0.06] p-6 space-y-4 ${isLow ? 'opacity-80' : ''}`}>
+    <div className="rounded-lg bg-surface border border-white/[0.06] p-6 space-y-4">
       {/* Rating + Share */}
       <div className="flex items-start justify-between">
         <div>
@@ -427,7 +412,8 @@ function EloHeroCard({ rating, trajectory, diagnostics, confusion, thinking, rec
           </div>
           <div className="text-[11px] font-medium text-text-muted uppercase tracking-wider mt-1">
             Estimated Rating
-            {isLow && <span className="text-warning ml-2">Preliminary</span>}
+            {rating.totalAttempts <= 2 && <span className="text-warning ml-2">Preliminary</span>}
+            {rating.totalAttempts >= 3 && rating.totalAttempts <= 4 && <span className="text-accent ml-2">Early Estimate</span>}
           </div>
         </div>
         <div className="flex items-center gap-2">
@@ -560,7 +546,7 @@ function EmptyState({ onStartSession }: { onStartSession: () => void }) {
         <div className="text-[64px] font-bold tracking-tight text-text-muted elo-pulse leading-none mb-4">???</div>
         <h2 className="text-3xl font-semibold tracking-tight text-text-primary mb-3">RECURSE</h2>
         <p className="text-sm text-text-secondary mb-8 leading-relaxed">
-          Complete 3 problems to generate your diagnostic profile and Elo rating.
+          Complete a problem to get your rating.
         </p>
         <button
           onClick={onStartSession}
