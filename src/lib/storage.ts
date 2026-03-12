@@ -96,3 +96,37 @@ export function exportAllData(): string {
     exportedAt: new Date().toISOString(),
   }, null, 2);
 }
+
+/** Import data from a JSON export, merging with existing data. Returns count of new sessions and problems. */
+export function importData(json: string): { sessions: number; problems: number } {
+  const data = JSON.parse(json);
+  if (!data || !Array.isArray(data.sessions)) {
+    throw new Error('Invalid Recurse export file');
+  }
+
+  const existing = getSessions();
+  const existingIds = new Set(existing.map(s => s.sessionId));
+
+  const newSessions: Session[] = [];
+  for (const s of data.sessions) {
+    if (!s.sessionId || !Array.isArray(s.problems)) continue;
+    if (existingIds.has(s.sessionId)) continue;
+    newSessions.push(s);
+  }
+
+  if (newSessions.length > 0) {
+    const merged = [...existing, ...newSessions];
+    localStorage.setItem(SESSIONS_KEY, JSON.stringify(merged));
+  }
+
+  // Use imported profile if newer
+  if (data.profile && data.profile.updatedAt) {
+    const current = getDiagnosticProfile();
+    if (!current || !current.updatedAt || data.profile.updatedAt > current.updatedAt) {
+      saveDiagnosticProfile(data.profile);
+    }
+  }
+
+  const newProblems = newSessions.reduce((sum, s) => sum + s.problems.length, 0);
+  return { sessions: newSessions.length, problems: newProblems };
+}

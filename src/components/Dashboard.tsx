@@ -1,5 +1,6 @@
+import { useState, useRef, useEffect, useCallback } from 'react';
 import type { ProblemAttempt, Session } from '../types';
-import { getSessions, getDiagnosticProfile, isStorageNearFull, exportAllData } from '../lib/storage';
+import { getSessions, getDiagnosticProfile, isStorageNearFull, exportAllData, importData } from '../lib/storage';
 
 interface DashboardProps {
   onStartSession: () => void;
@@ -21,6 +22,41 @@ function handleExport() {
 }
 
 export default function Dashboard({ onStartSession, onDrillWeaknesses, onRetryFailures, hasWeaknesses, hasFailures }: DashboardProps) {
+  const [refreshKey, setRefreshKey] = useState(0);
+  const [importMsg, setImportMsg] = useState<{ text: string; isError: boolean } | null>(null);
+  const importTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  // Cleanup timer on unmount
+  useEffect(() => () => { if (importTimer.current) clearTimeout(importTimer.current); }, []);
+
+  const handleImport = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    // Reset input so re-selecting same file works
+    e.target.value = '';
+
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const result = importData(reader.result as string);
+        if (result.sessions === 0) {
+          setImportMsg({ text: 'No new sessions to import (all duplicates)', isError: false });
+        } else {
+          setImportMsg({ text: `Imported ${result.sessions} sessions (${result.problems} problems)`, isError: false });
+          setRefreshKey(k => k + 1);
+        }
+      } catch {
+        setImportMsg({ text: 'Invalid Recurse export file', isError: true });
+      }
+      if (importTimer.current) clearTimeout(importTimer.current);
+      importTimer.current = setTimeout(() => setImportMsg(null), 3000);
+    };
+    reader.readAsText(file);
+  }, []);
+
+  // Re-read from storage on refreshKey change
+  void refreshKey;
   const allSessions = getSessions();
   const allAttempts = allSessions.flatMap(s => s.problems);
   const profile = getDiagnosticProfile();
@@ -231,8 +267,28 @@ export default function Dashboard({ onStartSession, onDrillWeaknesses, onRetryFa
           </div>
         )}
 
-        {/* Data export */}
-        <div className="flex justify-end pb-4">
+        {/* Import confirmation / error */}
+        {importMsg && (
+          <div className={`text-sm ${importMsg.isError ? 'text-failure' : 'text-success'}`}>
+            {importMsg.text}
+          </div>
+        )}
+
+        {/* Data import / export */}
+        <div className="flex justify-end gap-4 pb-4">
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept=".json"
+            onChange={handleImport}
+            className="hidden"
+          />
+          <button
+            onClick={() => fileInputRef.current?.click()}
+            className="rounded-md border border-white/10 text-text-secondary font-medium text-xs px-4 py-1.5 cursor-pointer transition-all duration-150 hover:bg-white/5 hover:text-text-primary"
+          >
+            Import Data
+          </button>
           <button
             onClick={handleExport}
             className="text-xs text-text-muted hover:text-text-secondary cursor-pointer transition-colors duration-150"
