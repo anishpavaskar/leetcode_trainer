@@ -25,6 +25,9 @@ import Dashboard from './components/Dashboard';
 import RetryPicker from './components/RetryPicker';
 import SessionLog from './components/SessionLog';
 import SettingsModal from './components/SettingsModal';
+import Library from './components/Library';
+import LibrarySolve from './components/LibrarySolve';
+import type { LibraryProblem } from './data/libraryProblems';
 
 function generateId(): string {
   return `session-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
@@ -41,6 +44,9 @@ export default function App() {
   const [sessionMode, setSessionMode] = useState<'normal' | 'drill' | 'retry'>('normal');
   const [problemQueue, setProblemQueue] = useState<Problem[]>([]);
   const [retryInfo, setRetryInfo] = useState<{ date: string; failureMode: string } | null>(null);
+
+  // Library state
+  const [libraryProblem, setLibraryProblem] = useState<{ problem: LibraryProblem; isCurated: boolean } | null>(null);
 
   // Advanced Elo system — persisted to localStorage
   const [eloSystem] = useState<EloRatingSystem>(() => loadEloSystem(problems));
@@ -413,7 +419,7 @@ export default function App() {
   const hasWeaknesses = allHistorical.length >= 4; // Need some history for meaningful weakness detection
   const hasFailures = getRetryableProblemIds(allHistorical).length > 0;
 
-  const inSession = phase !== 'DASHBOARD' && phase !== 'SESSION_START' && phase !== 'RETRY_PICKER';
+  const inSession = phase !== 'DASHBOARD' && phase !== 'SESSION_START' && phase !== 'RETRY_PICKER' && phase !== 'LIBRARY' && phase !== 'LIBRARY_SOLVE';
   const isMac = /Mac|iPhone|iPad/.test(navigator.platform);
 
   return (
@@ -421,7 +427,27 @@ export default function App() {
       {/* Header */}
       <header className="flex items-center justify-between px-5 h-12 border-b border-border bg-surface shrink-0">
         <div className="flex items-center gap-4">
-          <span className="text-[16px] font-semibold tracking-[0.05em] text-accent">RECURSE</span>
+          <button onClick={() => { if (!inSession) setPhase('DASHBOARD'); }} className="text-[16px] font-semibold tracking-[0.05em] text-accent cursor-pointer hover:brightness-110 transition-all duration-150">RECURSE</button>
+          {!inSession && (
+            <div className="flex items-center gap-1 bg-white/[0.03] rounded-md p-0.5">
+              <button
+                onClick={() => setPhase('DASHBOARD')}
+                className={`text-[11px] font-medium px-3 py-1 rounded cursor-pointer transition-all duration-150 ${
+                  phase !== 'LIBRARY' && phase !== 'LIBRARY_SOLVE' ? 'bg-white/[0.06] text-text-primary' : 'text-text-muted hover:text-text-secondary'
+                }`}
+              >
+                Train
+              </button>
+              <button
+                onClick={() => setPhase('LIBRARY')}
+                className={`text-[11px] font-medium px-3 py-1 rounded cursor-pointer transition-all duration-150 ${
+                  phase === 'LIBRARY' || phase === 'LIBRARY_SOLVE' ? 'bg-white/[0.06] text-text-primary' : 'text-text-muted hover:text-text-secondary'
+                }`}
+              >
+                Library
+              </button>
+            </div>
+          )}
           {inSession && session && (
             <span className="text-xs text-text-muted">
               {session.date}
@@ -470,6 +496,24 @@ export default function App() {
             hasWeaknesses={hasWeaknesses}
             hasFailures={hasFailures}
             eloSystem={eloSystem}
+          />
+        )}
+        {phase === 'LIBRARY' && (
+          <Library
+            onSolve={(problem, isCurated) => {
+              setLibraryProblem({ problem, isCurated });
+              setPhase('LIBRARY_SOLVE');
+            }}
+            onBack={() => setPhase('DASHBOARD')}
+            onStartSession={handleStartSession}
+          />
+        )}
+        {phase === 'LIBRARY_SOLVE' && libraryProblem && (
+          <LibrarySolve
+            problem={libraryProblem.problem}
+            isCurated={libraryProblem.isCurated}
+            onBack={() => setPhase('LIBRARY')}
+            onStartSession={handleStartSession}
           />
         )}
         {phase === 'SESSION_START' && (

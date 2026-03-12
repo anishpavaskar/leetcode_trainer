@@ -4,7 +4,6 @@ import CodeEditor from './CodeEditor';
 import Timer from './Timer';
 import ProblemDescription from './ProblemDescription';
 import TutorPanel from './TutorPanel';
-import { useDraggable } from '../hooks/useDraggable';
 import { executeCode, buildGodboltUrl } from '../lib/judge0';
 import type { ExecutionResult } from '../lib/judge0';
 
@@ -30,7 +29,11 @@ public:
 
 };`;
 
-const MIN_PANEL_WIDTH = 120;
+const MIN_COL_PX = 180;
+const OUTPUT_MIN = 100;
+const OUTPUT_MAX = 400;
+const OUTPUT_DEFAULT = 200;
+const OUTPUT_COLLAPSED = 32;
 
 function useRelativeTime(timestamp: number | null) {
   const [, setTick] = useState(0);
@@ -48,16 +51,68 @@ function useRelativeTime(timestamp: number | null) {
   return `${minutes}m ago`;
 }
 
+/* ---------- Column resize hook ---------- */
+function useColumnResize(
+  containerRef: React.RefObject<HTMLElement | null>,
+  defaults: [number, number, number], // percentages summing to 100
+) {
+  const [cols, setCols] = useState(defaults);
+  const dragging = useRef<number | null>(null); // which divider (0 = left|center, 1 = center|right)
+
+  const handleDragStart = useCallback((dividerIndex: number) => (e: React.MouseEvent) => {
+    e.preventDefault();
+    dragging.current = dividerIndex;
+
+    const onMove = (me: MouseEvent) => {
+      if (dragging.current === null || !containerRef.current) return;
+      const rect = containerRef.current.getBoundingClientRect();
+      const x = me.clientX - rect.left;
+      const totalW = rect.width;
+      const minPct = (MIN_COL_PX / totalW) * 100;
+
+      setCols(prev => {
+        const next = [...prev];
+        if (dragging.current === 0) {
+          // Dragging left|center divider
+          let newLeft = (x / totalW) * 100;
+          newLeft = Math.max(minPct, Math.min(newLeft, 100 - prev[2] - minPct));
+          next[0] = newLeft;
+          next[1] = 100 - newLeft - prev[2];
+        } else {
+          // Dragging center|right divider
+          let rightStart = (x / totalW) * 100;
+          let newRight = 100 - rightStart;
+          newRight = Math.max(minPct, Math.min(newRight, 100 - prev[0] - minPct));
+          next[2] = newRight;
+          next[1] = 100 - prev[0] - newRight;
+        }
+        // Clamp center
+        if (next[1] < minPct) return prev;
+        return next as [number, number, number];
+      });
+    };
+
+    const onUp = () => {
+      dragging.current = null;
+      document.removeEventListener('mousemove', onMove);
+      document.removeEventListener('mouseup', onUp);
+    };
+
+    document.addEventListener('mousemove', onMove);
+    document.addEventListener('mouseup', onUp);
+  }, [containerRef]);
+
+  return { cols, handleDragStart };
+}
+
 export default function SolvePhase({ problem, onComplete, timerDuration = 1800, initialNotes = '' }: SolvePhaseProps) {
   const [code, setCode] = useState(problem.starterCode || FALLBACK_CODE);
   const [notes, setNotes] = useState(initialNotes);
   const [elapsed, setElapsed] = useState(0);
-  const [showProblem, setShowProblem] = useState(true);
-  const [showTutor, setShowTutor] = useState(false);
-  const [editorPercent, setEditorPercent] = useState(60);
+  const [centerTab, setCenterTab] = useState<'code' | 'scratch'>('code');
   const [tutorMessages, setTutorMessages] = useState<TutorMessage[]>([]);
-  const editorScratchRef = useRef<HTMLDivElement>(null);
-  const dragging = useRef(false);
+  const [showTutor, setShowTutor] = useState(true);
+  const [isNarrow, setIsNarrow] = useState(false);
 
   // Confirmation state
   const [confirming, setConfirming] = useState<'solved' | 'stuck' | 'skipped' | null>(null);
@@ -69,27 +124,33 @@ export default function SolvePhase({ problem, onComplete, timerDuration = 1800, 
   const [hasRun, setHasRun] = useState(false);
   const [execResult, setExecResult] = useState<ExecutionResult | null>(null);
   const [execError, setExecError] = useState<string | null>(null);
-  const [showOutput, setShowOutput] = useState(false);
+  const [outputExpanded, setOutputExpanded] = useState(false);
+  const [outputHeight, setOutputHeight] = useState(OUTPUT_DEFAULT);
   const [runCount, setRunCount] = useState(0);
   const runIdRef = useRef(0);
   const [runTimestamp, setRunTimestamp] = useState<number | null>(null);
   const [codeChangedSinceRun, setCodeChangedSinceRun] = useState(false);
   const codeAtLastRun = useRef<string | null>(null);
+  const outputDragging = useRef(false);
 
   const relativeTime = useRelativeTime(runTimestamp);
 
-  // Output panel resizable
-  const outputContainerRef = useRef<HTMLDivElement>(null);
-  const [outputHeight, setOutputHeight] = useState(200);
-  const outputDragging = useRef(false);
-
-  const verticalContainerRef = useRef<HTMLDivElement>(null);
-  const { percent: problemPercent, handleDragStart: handleProblemDragStart, cursor: problemCursor } = useDraggable(
-    verticalContainerRef,
-    { axis: 'vertical', defaultPercent: 30, minPercent: 15, maxPercent: 60 },
+  // Column resize
+  const columnsRef = useRef<HTMLDivElement>(null);
+  const { cols, handleDragStart: handleColDragStart } = useColumnResize(
+    columnsRef,
+    [25, 45, 30],
   );
 
   const tutorUserCount = tutorMessages.filter(m => m.role === 'user').length;
+
+  // Responsive: detect narrow viewport
+  useEffect(() => {
+    const check = () => setIsNarrow(window.innerWidth < 1200);
+    check();
+    window.addEventListener('resize', check);
+    return () => window.removeEventListener('resize', check);
+  }, []);
 
   // Track code changes after a run
   const handleCodeChange = useCallback((newCode: string) => {
@@ -126,7 +187,6 @@ export default function SolvePhase({ problem, onComplete, timerDuration = 1800, 
   const requestConfirm = (result: 'solved' | 'stuck' | 'skipped') => {
     if (confirmTimer.current) clearTimeout(confirmTimer.current);
 
-    // For "solved", enforce run-first check
     if (result === 'solved') {
       if (!hasRun) {
         setConfirmMsg('Run your code first to verify it works');
@@ -159,9 +219,9 @@ export default function SolvePhase({ problem, onComplete, timerDuration = 1800, 
     setConfirmMsg(null);
   };
 
-  // Cleanup confirm timer on unmount
   useEffect(() => () => { if (confirmTimer.current) clearTimeout(confirmTimer.current); }, []);
 
+  // Keyboard shortcuts
   const submitRef = useRef<(() => void) | null>(null);
   submitRef.current = () => requestConfirm('solved');
 
@@ -171,38 +231,12 @@ export default function SolvePhase({ problem, onComplete, timerDuration = 1800, 
         e.preventDefault();
         submitRef.current?.();
       }
-      if (e.key === 'Escape') {
-        setShowProblem(prev => !prev);
-      }
     };
     window.addEventListener('keydown', handler);
     return () => window.removeEventListener('keydown', handler);
   }, []);
 
-  const handleEditorDragStart = useCallback((e: React.MouseEvent) => {
-    e.preventDefault();
-    dragging.current = true;
-
-    const onMove = (me: MouseEvent) => {
-      if (!dragging.current || !editorScratchRef.current) return;
-      const rect = editorScratchRef.current.getBoundingClientRect();
-      const x = me.clientX - rect.left;
-      const pct = (x / rect.width) * 100;
-      const minPct = (MIN_PANEL_WIDTH / rect.width) * 100;
-      const maxPct = 100 - minPct;
-      setEditorPercent(Math.min(maxPct, Math.max(minPct, pct)));
-    };
-
-    const onUp = () => {
-      dragging.current = false;
-      document.removeEventListener('mousemove', onMove);
-      document.removeEventListener('mouseup', onUp);
-    };
-
-    document.addEventListener('mousemove', onMove);
-    document.addEventListener('mouseup', onUp);
-  }, []);
-
+  // Output panel drag
   const handleOutputDragStart = useCallback((e: React.MouseEvent) => {
     e.preventDefault();
     outputDragging.current = true;
@@ -212,7 +246,7 @@ export default function SolvePhase({ problem, onComplete, timerDuration = 1800, 
     const onMove = (me: MouseEvent) => {
       if (!outputDragging.current) return;
       const delta = startY - me.clientY;
-      setOutputHeight(Math.max(80, Math.min(400, startHeight + delta)));
+      setOutputHeight(Math.max(OUTPUT_MIN, Math.min(OUTPUT_MAX, startHeight + delta)));
     };
 
     const onUp = () => {
@@ -230,18 +264,18 @@ export default function SolvePhase({ problem, onComplete, timerDuration = 1800, 
     setRunning(true);
     setExecError(null);
     setExecResult(null);
-    setShowOutput(true);
+    setOutputExpanded(true);
     setRunCount(c => c + 1);
     setCodeChangedSinceRun(false);
     codeAtLastRun.current = code;
     try {
       const result = await executeCode(code);
-      if (runIdRef.current !== thisRunId) return; // stale result
+      if (runIdRef.current !== thisRunId) return;
       setExecResult(result);
       setHasRun(true);
       setRunTimestamp(Date.now());
     } catch (err) {
-      if (runIdRef.current !== thisRunId) return; // stale result
+      if (runIdRef.current !== thisRunId) return;
       setExecError(err instanceof Error ? err.message : 'Execution failed');
       setHasRun(true);
       setRunTimestamp(Date.now());
@@ -260,23 +294,34 @@ export default function SolvePhase({ problem, onComplete, timerDuration = 1800, 
     if (parts.length > 0) navigator.clipboard.writeText(parts.join('\n'));
   };
 
+  // Effective column widths for narrow mode
+  const effectiveCols = isNarrow && !showTutor
+    ? [cols[0], cols[1] + cols[2], 0]
+    : isNarrow && showTutor
+      ? [0, cols[0] + cols[1], cols[2]]
+      : [cols[0], cols[1], cols[2]];
+
+  const eloBadge = problem.elo
+    ? problem.elo < 1400 ? 'text-success bg-success/10'
+    : problem.elo < 1700 ? 'text-accent bg-accent/10'
+    : problem.elo < 2000 ? 'text-warning bg-warning/10'
+    : 'text-failure bg-failure/10'
+    : '';
+
   return (
     <div className="h-full flex flex-col animate-fade-in">
-      {/* Top bar — title + timer */}
-      <div className="flex items-center justify-between px-5 py-2.5 border-b border-border bg-bg">
-        <button
-          onClick={() => setShowProblem(!showProblem)}
-          className="text-sm text-text-secondary hover:text-text-primary cursor-pointer transition-colors duration-150 flex items-center gap-2"
-        >
-          <span className="text-[10px]">{showProblem ? '\u25BC' : '\u25B6'}</span>
-          <span>{problem.title}</span>
-          <span className="text-text-muted">#{problem.lcNumber}</span>
+      {/* ── HEADER ── */}
+      <div className="flex items-center justify-between px-5 py-2 border-b border-border bg-bg shrink-0">
+        <div className="flex items-center gap-3 min-w-0">
+          <span className="text-[10px] font-semibold text-accent tracking-[3px] uppercase shrink-0">RECURSE</span>
+          <span className="text-sm text-text-primary truncate">{problem.title}</span>
+          <span className="text-sm text-text-muted shrink-0">#{problem.lcNumber}</span>
           {problem.elo && (
-            <span className={`text-[10px] font-medium rounded-full px-2 py-0.5 ${problem.elo < 1400 ? 'text-success bg-success/10' : problem.elo < 1700 ? 'text-accent bg-accent/10' : problem.elo < 2000 ? 'text-warning bg-warning/10' : 'text-failure bg-failure/10'}`}>
+            <span className={`text-[10px] font-medium rounded-full px-2 py-0.5 shrink-0 ${eloBadge}`}>
               Elo {problem.elo}
             </span>
           )}
-        </button>
+        </div>
         <Timer
           durationSeconds={timerDuration}
           onTimeUp={handleTimeUp}
@@ -285,199 +330,39 @@ export default function SolvePhase({ problem, onComplete, timerDuration = 1800, 
         />
       </div>
 
-      {/* Main content area */}
-      <div className="flex-1 flex min-h-0">
-        <div className={`flex flex-col min-h-0 ${showTutor ? 'flex-1' : 'w-full'}`} ref={verticalContainerRef}>
-          {showProblem && (
-            <>
-              <div style={{ height: `${problemPercent}%` }} className="min-h-0 overflow-y-auto px-5 py-3 bg-bg">
-                <ProblemDescription problem={problem} maxHeight="" />
-              </div>
-              <div
-                onMouseDown={handleProblemDragStart}
-                className={`h-px bg-border hover:bg-accent ${problemCursor} shrink-0 transition-colors`}
-              />
-            </>
+      {/* ── TOOLBAR ── */}
+      <div className="flex items-center gap-3 px-4 py-1.5 border-b border-border bg-bg shrink-0">
+        <button
+          onClick={handleRun}
+          disabled={running}
+          className="rounded-md min-w-[90px] h-8 px-3 text-sm font-medium cursor-pointer transition-all duration-150 bg-[#34d399] text-white hover:brightness-110 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-1.5"
+        >
+          {running ? (
+            <span className="animate-pulse">Compiling...</span>
+          ) : (
+            <>&#9654; Run</>
           )}
+        </button>
 
-          {/* Toolbar row — Run + Tutor buttons */}
-          <div className="flex items-center gap-3 px-4 py-2 border-b border-border bg-bg shrink-0">
-            <button
-              onClick={handleRun}
-              disabled={running}
-              className="rounded-md min-w-[100px] h-9 px-4 text-sm font-medium cursor-pointer transition-all duration-150 bg-[#34d399] text-white hover:brightness-110 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
-            >
-              {running ? (
-                <span className="animate-pulse">Compiling...</span>
-              ) : (
-                <><span>&#9654;</span> Run</>
-              )}
-            </button>
-            <button
-              onClick={() => setShowTutor(!showTutor)}
-              className={`rounded-md min-w-[120px] h-9 px-4 text-sm font-medium cursor-pointer transition-all duration-150 flex items-center justify-center gap-2 ${
-                showTutor
-                  ? 'bg-accent text-white'
-                  : 'border border-accent/30 text-accent hover:bg-accent/10'
-              }`}
-            >
-              Tutor
-              <span className={`text-xs rounded-full px-1.5 py-0.5 ${
-                showTutor ? 'bg-white/20 text-white' : 'bg-accent/20 text-accent'
-              }`}>
-                {tutorUserCount}/5
-              </span>
-            </button>
-          </div>
+        <div className="h-5 w-px bg-border" />
 
-          <div className="flex-1 flex flex-col min-h-0">
-            <div className="flex-1 flex min-h-0" ref={editorScratchRef}>
-              <div style={{ width: `${editorPercent}%` }} className="min-w-0">
-                <CodeEditor value={code} onChange={handleCodeChange} />
-              </div>
-              <div
-                onMouseDown={handleEditorDragStart}
-                className="w-px bg-border hover:bg-accent cursor-col-resize shrink-0 transition-colors"
-              />
-              <div style={{ width: `${100 - editorPercent}%` }} className="min-w-0 flex flex-col">
-                <div className="px-4 py-2 text-[11px] font-medium text-text-muted uppercase tracking-wider border-b border-border">
-                  Scratchpad
-                </div>
-                <textarea
-                  value={notes}
-                  onChange={e => setNotes(e.target.value)}
-                  placeholder="Work through examples, trace variables, think out loud..."
-                  className="flex-1 p-4 bg-bg text-text-primary text-sm font-mono resize-none focus:outline-none placeholder:text-text-muted"
-                />
-              </div>
-            </div>
-
-            {/* Output panel — resizable */}
-            {showOutput && (
-              <div
-                ref={outputContainerRef}
-                className={`shrink-0 border-t border-border bg-code-bg flex flex-col transition-opacity duration-200 ${codeChangedSinceRun && !running ? 'opacity-60' : ''}`}
-                style={{ height: `${outputHeight}px` }}
-              >
-                {/* Drag handle */}
-                <div
-                  onMouseDown={handleOutputDragStart}
-                  className="h-px bg-border hover:bg-accent cursor-row-resize shrink-0 transition-colors"
-                />
-                <div className="flex items-center justify-between px-4 py-1.5 border-b border-white/[0.03] shrink-0">
-                  <div className="flex items-center gap-3">
-                    <span className="text-[11px] font-medium text-text-muted uppercase tracking-wider">
-                      Output{runCount > 0 && <span className="normal-case"> — Run #{runCount}</span>}
-                    </span>
-                    {execResult && (
-                      <span className={`text-[10px] font-medium rounded-full px-2 py-0.5 ${
-                        execResult.status.id === 3 ? 'text-success bg-success/10' : 'text-failure bg-failure/10'
-                      }`}>
-                        {execResult.status.description}
-                      </span>
-                    )}
-                    {execResult?.time && (
-                      <span className="text-[10px] text-text-muted tabular-nums">{execResult.time}s</span>
-                    )}
-                    {execResult?.memory && (
-                      <span className="text-[10px] text-text-muted tabular-nums">{Math.round(execResult.memory)}KB</span>
-                    )}
-                    {relativeTime && !running && (
-                      <span className="text-[10px] text-text-muted">ran {relativeTime}</span>
-                    )}
-                  </div>
-                  <div className="flex items-center gap-2">
-                    {codeChangedSinceRun && !running && (
-                      <span className="text-[10px] text-warning">Code changed since last run</span>
-                    )}
-                    {(execError || execResult?.compile_output || execResult?.stderr) && (
-                      <button
-                        onClick={copyErrorText}
-                        className="text-[10px] text-text-muted hover:text-text-secondary cursor-pointer transition-colors duration-150 border border-white/10 rounded px-1.5 py-0.5"
-                      >
-                        Copy error
-                      </button>
-                    )}
-                    <button
-                      onClick={() => { setShowOutput(false); setExecResult(null); setExecError(null); }}
-                      className="text-text-muted hover:text-text-secondary text-xs cursor-pointer transition-colors duration-150"
-                    >
-                      &times;
-                    </button>
-                  </div>
-                </div>
-                <div className="flex-1 overflow-y-auto p-3">
-                  {running && (
-                    <div className="text-xs text-accent animate-pulse font-mono">Compiling and running...</div>
-                  )}
-                  {!running && execError && (
-                    <div className="space-y-2">
-                      <div className="text-xs text-failure font-mono whitespace-pre-wrap">{execError}</div>
-                      <a
-                        href={buildGodboltUrl(code)}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="text-xs text-accent hover:underline"
-                      >
-                        Run on Compiler Explorer &#8599;
-                      </a>
-                    </div>
-                  )}
-                  {!running && execResult && (
-                    <div className="space-y-1">
-                      {execResult.compile_output && (
-                        <pre className="text-xs font-mono text-failure whitespace-pre-wrap">{execResult.compile_output}</pre>
-                      )}
-                      {execResult.stderr && (
-                        <pre className="text-xs font-mono text-failure whitespace-pre-wrap">{execResult.stderr}</pre>
-                      )}
-                      {execResult.stdout && (
-                        <pre className="text-xs font-mono text-text-primary whitespace-pre-wrap">{execResult.stdout}</pre>
-                      )}
-                      {!execResult.stdout && !execResult.stderr && !execResult.compile_output && (
-                        <div className="text-xs text-text-muted font-mono">(no output)</div>
-                      )}
-                    </div>
-                  )}
-                </div>
-              </div>
-            )}
-          </div>
-        </div>
-
-        {showTutor && (
-          <>
-            <div className="w-px bg-border shrink-0" />
-            <div className="w-[360px] min-w-[320px] shrink-0">
-              <TutorPanel
-                problem={problem}
-                currentCode={code}
-                messages={tutorMessages}
-                onMessagesChange={setTutorMessages}
-              />
-            </div>
-          </>
-        )}
-      </div>
-
-      {/* Action bar */}
-      <div className="flex items-center gap-3 px-5 py-3 border-t border-border bg-bg">
+        {/* Submit buttons or confirm flow */}
         {confirmMsg && !confirming ? (
           <span className="text-sm text-warning">{confirmMsg}</span>
         ) : confirming ? (
           <>
             <span className="text-sm text-text-secondary">
-              {confirmMsg || `${confirming === 'solved' ? 'Solved' : confirming === 'stuck' ? 'Stuck' : 'Skip'} \u2014 Are you sure?`}
+              {confirmMsg || `${confirming === 'solved' ? 'Solved' : confirming === 'stuck' ? 'Stuck' : 'Skip'} \u2014 sure?`}
             </span>
             <button
               onClick={confirmSubmit}
-              className="rounded-md bg-accent text-white font-medium text-sm px-4 py-2 cursor-pointer transition-all duration-150 hover:brightness-110"
+              className="rounded-md bg-accent text-white font-medium text-xs px-3 py-1.5 cursor-pointer transition-all duration-150 hover:brightness-110"
             >
-              Yes, submit
+              Yes
             </button>
             <button
               onClick={cancelConfirm}
-              className="rounded-md border border-white/10 text-text-secondary font-medium text-sm px-4 py-2 cursor-pointer transition-all duration-150 hover:bg-white/5 hover:text-text-primary"
+              className="rounded-md border border-white/10 text-text-secondary font-medium text-xs px-3 py-1.5 cursor-pointer transition-all duration-150 hover:bg-white/5"
             >
               Cancel
             </button>
@@ -486,24 +371,226 @@ export default function SolvePhase({ problem, onComplete, timerDuration = 1800, 
           <>
             <button
               onClick={() => requestConfirm('solved')}
-              className="rounded-md bg-success text-white font-medium text-sm px-5 py-2 cursor-pointer transition-all duration-150 hover:brightness-110"
+              className="rounded-md bg-success text-white font-medium text-xs px-4 py-1.5 cursor-pointer transition-all duration-150 hover:brightness-110"
             >
               Solved
             </button>
             <button
               onClick={() => requestConfirm('stuck')}
-              className="rounded-md bg-failure text-white font-medium text-sm px-5 py-2 cursor-pointer transition-all duration-150 hover:brightness-110"
+              className="rounded-md bg-failure text-white font-medium text-xs px-4 py-1.5 cursor-pointer transition-all duration-150 hover:brightness-110"
             >
               Stuck
             </button>
             <button
               onClick={() => requestConfirm('skipped')}
-              className="rounded-md border border-white/10 text-text-secondary font-medium text-sm px-5 py-2 cursor-pointer transition-all duration-150 hover:bg-white/5 hover:text-text-primary"
+              className="rounded-md border border-white/10 text-text-secondary font-medium text-xs px-4 py-1.5 cursor-pointer transition-all duration-150 hover:bg-white/5 hover:text-text-primary"
             >
               Skip
             </button>
           </>
         )}
+
+        <div className="flex-1" />
+
+        {/* Tutor toggle (narrow mode or always visible) */}
+        {isNarrow && (
+          <button
+            onClick={() => setShowTutor(!showTutor)}
+            className={`rounded-md h-8 px-3 text-xs font-medium cursor-pointer transition-all duration-150 flex items-center gap-1.5 ${
+              showTutor ? 'bg-accent text-white' : 'border border-accent/30 text-accent hover:bg-accent/10'
+            }`}
+          >
+            Tutor
+            <span className={`text-[10px] rounded-full px-1.5 py-0.5 ${showTutor ? 'bg-white/20' : 'bg-accent/20'}`}>
+              {tutorUserCount}/5
+            </span>
+          </button>
+        )}
+      </div>
+
+      {/* ── 3-COLUMN MAIN AREA ── */}
+      <div className="flex-1 flex flex-col min-h-0">
+        <div className="flex-1 flex min-h-0" ref={columnsRef}>
+          {/* LEFT: Problem Description */}
+          {effectiveCols[0] > 0 && (
+            <>
+              <div style={{ width: `${effectiveCols[0]}%` }} className="min-w-0 min-h-0 overflow-y-auto px-4 py-3 bg-bg">
+                <ProblemDescription problem={problem} maxHeight="" />
+              </div>
+              {/* Left divider */}
+              <div
+                onMouseDown={handleColDragStart(0)}
+                className="w-1 shrink-0 cursor-col-resize bg-transparent hover:bg-accent transition-colors duration-150"
+              />
+            </>
+          )}
+
+          {/* CENTER: Editor + Scratchpad (tabbed) */}
+          <div style={{ width: `${effectiveCols[1]}%` }} className="min-w-0 min-h-0 flex flex-col">
+            {/* Tabs */}
+            <div className="flex items-center border-b border-border shrink-0">
+              <button
+                onClick={() => setCenterTab('code')}
+                className={`px-4 py-2 text-xs font-medium uppercase tracking-wider cursor-pointer transition-colors duration-150 ${
+                  centerTab === 'code'
+                    ? 'text-text-primary border-b-2 border-accent'
+                    : 'text-text-muted hover:text-text-secondary'
+                }`}
+              >
+                Code
+              </button>
+              <button
+                onClick={() => setCenterTab('scratch')}
+                className={`px-4 py-2 text-xs font-medium uppercase tracking-wider cursor-pointer transition-colors duration-150 ${
+                  centerTab === 'scratch'
+                    ? 'text-text-primary border-b-2 border-accent'
+                    : 'text-text-muted hover:text-text-secondary'
+                }`}
+              >
+                Scratchpad
+              </button>
+            </div>
+            <div className="flex-1 min-h-0">
+              {centerTab === 'code' ? (
+                <CodeEditor value={code} onChange={handleCodeChange} />
+              ) : (
+                <textarea
+                  value={notes}
+                  onChange={e => setNotes(e.target.value)}
+                  placeholder="Work through examples, trace variables, think out loud..."
+                  className="w-full h-full p-4 bg-bg text-text-primary text-sm font-mono resize-none focus:outline-none placeholder:text-text-muted"
+                />
+              )}
+            </div>
+          </div>
+
+          {/* Right divider */}
+          {effectiveCols[2] > 0 && (
+            <div
+              onMouseDown={handleColDragStart(1)}
+              className="w-1 shrink-0 cursor-col-resize bg-transparent hover:bg-accent transition-colors duration-150"
+            />
+          )}
+
+          {/* RIGHT: AI Tutor */}
+          {effectiveCols[2] > 0 && showTutor && (
+            <div style={{ width: `${effectiveCols[2]}%` }} className="min-w-0 min-h-0">
+              <TutorPanel
+                problem={problem}
+                currentCode={code}
+                messages={tutorMessages}
+                onMessagesChange={setTutorMessages}
+              />
+            </div>
+          )}
+        </div>
+
+        {/* ── BOTTOM: Compiler Output ── */}
+        <div
+          className={`shrink-0 border-t border-border bg-code-bg flex flex-col transition-all duration-200 ${codeChangedSinceRun && !running ? 'opacity-60' : ''}`}
+          style={{ height: outputExpanded ? `${outputHeight}px` : `${OUTPUT_COLLAPSED}px` }}
+        >
+          {/* Drag handle (only when expanded) */}
+          {outputExpanded && (
+            <div
+              onMouseDown={handleOutputDragStart}
+              className="h-1 shrink-0 cursor-row-resize bg-transparent hover:bg-accent transition-colors duration-150"
+            />
+          )}
+
+          {/* Collapsed / header bar */}
+          <div
+            className="flex items-center justify-between px-4 py-1 shrink-0 cursor-pointer select-none"
+            onClick={() => { if (!outputExpanded && hasRun) setOutputExpanded(true); }}
+          >
+            <div className="flex items-center gap-3">
+              <button
+                onClick={(e) => { e.stopPropagation(); setOutputExpanded(!outputExpanded); }}
+                className="text-[10px] text-text-muted cursor-pointer hover:text-text-secondary transition-colors"
+              >
+                {outputExpanded ? '\u25BC' : '\u25B6'}
+              </button>
+              <span className="text-[11px] font-medium text-text-muted uppercase tracking-wider">
+                Output{runCount > 0 && <span className="normal-case"> — Run #{runCount}</span>}
+              </span>
+              {execResult && (
+                <span className={`text-[10px] font-medium rounded-full px-2 py-0.5 ${
+                  execResult.status.id === 3 ? 'text-success bg-success/10' : 'text-failure bg-failure/10'
+                }`}>
+                  {execResult.status.description}
+                </span>
+              )}
+              {execResult?.time && (
+                <span className="text-[10px] text-text-muted tabular-nums">{execResult.time}s</span>
+              )}
+              {execResult?.memory && (
+                <span className="text-[10px] text-text-muted tabular-nums">{Math.round(execResult.memory)}KB</span>
+              )}
+              {relativeTime && !running && (
+                <span className="text-[10px] text-text-muted">ran {relativeTime}</span>
+              )}
+            </div>
+            <div className="flex items-center gap-2">
+              {codeChangedSinceRun && !running && (
+                <span className="text-[10px] text-warning">Code changed since last run</span>
+              )}
+              {(execError || execResult?.compile_output || execResult?.stderr) && (
+                <button
+                  onClick={(e) => { e.stopPropagation(); copyErrorText(); }}
+                  className="text-[10px] text-text-muted hover:text-text-secondary cursor-pointer transition-colors duration-150 border border-white/10 rounded px-1.5 py-0.5"
+                >
+                  Copy error
+                </button>
+              )}
+              {outputExpanded && (
+                <button
+                  onClick={(e) => { e.stopPropagation(); setOutputExpanded(false); }}
+                  className="text-text-muted hover:text-text-secondary text-xs cursor-pointer transition-colors duration-150"
+                >
+                  &times;
+                </button>
+              )}
+            </div>
+          </div>
+
+          {/* Output content (only when expanded) */}
+          {outputExpanded && (
+            <div className="flex-1 overflow-y-auto p-3 min-h-0">
+              {running && (
+                <div className="text-xs text-accent animate-pulse font-mono">Compiling and running...</div>
+              )}
+              {!running && execError && (
+                <div className="space-y-2">
+                  <div className="text-xs text-failure font-mono whitespace-pre-wrap">{execError}</div>
+                  <a
+                    href={buildGodboltUrl(code)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-xs text-accent hover:underline"
+                  >
+                    Run on Compiler Explorer &#8599;
+                  </a>
+                </div>
+              )}
+              {!running && execResult && (
+                <div className="space-y-1">
+                  {execResult.compile_output && (
+                    <pre className="text-xs font-mono text-failure whitespace-pre-wrap">{execResult.compile_output}</pre>
+                  )}
+                  {execResult.stderr && (
+                    <pre className="text-xs font-mono text-failure whitespace-pre-wrap">{execResult.stderr}</pre>
+                  )}
+                  {execResult.stdout && (
+                    <pre className="text-xs font-mono text-text-primary whitespace-pre-wrap">{execResult.stdout}</pre>
+                  )}
+                  {!execResult.stdout && !execResult.stderr && !execResult.compile_output && (
+                    <div className="text-xs text-text-muted font-mono">(no output)</div>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
       </div>
     </div>
   );
