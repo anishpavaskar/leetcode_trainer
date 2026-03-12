@@ -14,7 +14,8 @@ export type PatternType =
   | "Union Find"
   | "Backtracking"
   | "Interval"
-  | "Prefix Sum";
+  | "Prefix Sum"
+  | "Bit Manipulation";
 
 export type FailureMode = "RECOGNITION" | "APPROACH" | "IMPLEMENTATION" | "DEBUGGING" | "OPTIMIZATION" | "TIME" | "CLEAN";
 
@@ -39,6 +40,7 @@ export interface Problem {
   optimalComplexity: { time: string; space: string };
   optimalApproach: string;
   starterCode?: string;
+  elo: number;
 }
 
 export interface ScratchpadMetrics {

@@ -4,7 +4,8 @@ export function selectNextProblem(
   allProblems: Problem[],
   currentSession: ProblemAttempt[],
   recentSessions: Session[],
-  historicalData: ProblemAttempt[]
+  historicalData: ProblemAttempt[],
+  eloRange?: { min: number; max: number }
 ): Problem {
   // 1. Filter out problems already done this session
   const doneThisSession = new Set(currentSession.map(a => a.problemId));
@@ -50,6 +51,13 @@ export function selectNextProblem(
       const stats = patternStats.get(p.pattern);
       if (stats && stats.total > 0 && (stats.solved / stats.total) < 0.5) {
         weight *= 1.5;
+      }
+    }
+
+    // Prefer problems within ±150 of current rating (comfortable range)
+    if (eloRange && p.elo) {
+      if (p.elo >= eloRange.min && p.elo <= eloRange.max) {
+        weight *= 2.0; // Strong preference for in-range problems
       }
     }
 

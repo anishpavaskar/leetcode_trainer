@@ -3,6 +3,7 @@ import type { Problem, TutorMessage } from '../types';
 import { callTutor } from '../lib/claude';
 
 const MAX_FREE = 5;
+const COOLDOWN_MS = 2000; // 2 second cooldown between sends
 
 interface TutorPanelProps {
   problem: Problem;
@@ -17,6 +18,7 @@ export default function TutorPanel({ problem, currentCode, messages, onMessagesC
   const [error, setError] = useState<string | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const lastSendRef = useRef<number>(0);
 
   const userMessageCount = messages.filter(m => m.role === 'user').length;
   const overLimit = userMessageCount >= MAX_FREE;
@@ -34,6 +36,10 @@ export default function TutorPanel({ problem, currentCode, messages, onMessagesC
   const send = async () => {
     const text = input.trim();
     if (!text || loading) return;
+
+    const now = Date.now();
+    if (now - lastSendRef.current < COOLDOWN_MS) return;
+    lastSendRef.current = now;
 
     setInput('');
     setError(null);

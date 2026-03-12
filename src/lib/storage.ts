@@ -5,7 +5,13 @@ const SETTINGS_KEY = 'leetcode-trainer-settings';
 
 export function getSessions(): Session[] {
   const raw = localStorage.getItem(SESSIONS_KEY);
-  return raw ? JSON.parse(raw) : [];
+  if (!raw) return [];
+  try {
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
 }
 
 export function saveSession(session: Session): void {
@@ -90,9 +96,16 @@ export function isStorageNearFull(): boolean {
 
 /** Export all app data as a JSON string */
 export function exportAllData(): string {
+  let eloSystem = null;
+  try {
+    const raw = localStorage.getItem('recurse-elo-system');
+    if (raw) eloSystem = JSON.parse(raw);
+  } catch { /* ignore */ }
+
   return JSON.stringify({
     sessions: getSessions(),
     profile: getDiagnosticProfile(),
+    eloSystem,
     exportedAt: new Date().toISOString(),
   }, null, 2);
 }
@@ -124,6 +137,14 @@ export function importData(json: string): { sessions: number; problems: number }
     const current = getDiagnosticProfile();
     if (!current || !current.updatedAt || data.profile.updatedAt > current.updatedAt) {
       saveDiagnosticProfile(data.profile);
+    }
+  }
+
+  // Import elo system state if present and local is empty
+  if (data.eloSystem) {
+    const existing = localStorage.getItem('recurse-elo-system');
+    if (!existing) {
+      localStorage.setItem('recurse-elo-system', JSON.stringify(data.eloSystem));
     }
   }
 

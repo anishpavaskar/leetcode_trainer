@@ -46,30 +46,53 @@ async function callClaude(
   prompt: string,
   maxTokens = 1000,
   model = MODEL_DIAGNOSIS,
+  retries = 2,
 ): Promise<string> {
-  const response = await fetch('https://api.anthropic.com/v1/messages', {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'x-api-key': apiKey,
-      'anthropic-version': '2023-06-01',
-      'anthropic-dangerous-direct-browser-access': 'true',
-    },
-    body: JSON.stringify({
-      model,
-      max_tokens: maxTokens,
-      system,
-      messages: [{ role: 'user', content: prompt }],
-    }),
-  });
+  let lastError: Error | null = null;
 
-  if (!response.ok) {
-    const error = await response.text();
-    throw new Error(`Claude API error (${response.status}): ${error}`);
+  for (let attempt = 0; attempt <= retries; attempt++) {
+    try {
+      const response = await fetch('https://api.anthropic.com/v1/messages', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-api-key': apiKey,
+          'anthropic-version': '2023-06-01',
+          'anthropic-dangerous-direct-browser-access': 'true',
+        },
+        body: JSON.stringify({
+          model,
+          max_tokens: maxTokens,
+          system,
+          messages: [{ role: 'user', content: prompt }],
+        }),
+      });
+
+      if (!response.ok) {
+        const error = await response.text();
+        const status = response.status;
+        // Don't retry client errors (4xx) except 429 (rate limit) and 529 (overloaded)
+        if (status >= 400 && status < 500 && status !== 429) {
+          throw new Error(`Claude API error (${status}): ${error}`);
+        }
+        throw new Error(`Claude API error (${status}): ${error}`);
+      }
+
+      const data = await response.json();
+      return data.content[0].text;
+    } catch (err) {
+      lastError = err instanceof Error ? err : new Error(String(err));
+      const isRetryable = lastError.message.includes('(429)') ||
+        lastError.message.includes('(529)') ||
+        lastError.message.includes('(5') ||
+        lastError.message.includes('Failed to fetch');
+      if (!isRetryable || attempt >= retries) break;
+      // Exponential backoff: 1s, 2s
+      await new Promise(r => setTimeout(r, 1000 * (attempt + 1)));
+    }
   }
 
-  const data = await response.json();
-  return data.content[0].text;
+  throw lastError!;
 }
 
 function parseJSON<T>(text: string): T {

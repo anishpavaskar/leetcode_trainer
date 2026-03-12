@@ -62,7 +62,7 @@ export function preAnalyze(
 
   // Case 2: Stuck with no code written
   const hasCode = attempt.code.trim().length > 0 &&
-    !attempt.code.includes('class Solution') || attempt.code.split('\n').length > 7;
+    (!attempt.code.includes('class Solution') || attempt.code.split('\n').length > 7);
   if ((attempt.result === 'stuck') && !hasCode) {
     return {
       skipApi: true,

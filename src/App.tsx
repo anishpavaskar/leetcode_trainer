@@ -14,6 +14,7 @@ import { computeScratchpadMetrics } from './lib/scratchpadMetrics';
 import { getApiKey, saveSession, getRecentSessions, getAllAttempts, saveDiagnosticProfile, getSessions } from './lib/storage';
 import { selectNextProblem, selectWeaknessProblems, getRetryableProblemIds } from './lib/problemSelector';
 import { analyzeSolution, generateProfile } from './lib/claude';
+import { EloRatingSystem, loadEloSystem, saveEloSystem } from './lib/elo';
 import { problems } from './data/problems';
 import ApiKeySetup from './components/ApiKeySetup';
 import ClassifyPhase from './components/ClassifyPhase';
@@ -40,6 +41,10 @@ export default function App() {
   const [sessionMode, setSessionMode] = useState<'normal' | 'drill' | 'retry'>('normal');
   const [problemQueue, setProblemQueue] = useState<Problem[]>([]);
   const [retryInfo, setRetryInfo] = useState<{ date: string; failureMode: string } | null>(null);
+
+  // Advanced Elo system — persisted to localStorage
+  const [eloSystem] = useState<EloRatingSystem>(() => loadEloSystem(problems));
+  const [lastDelta, setLastDelta] = useState<number | null>(null);
 
   // Current attempt state accumulated across phases
   const [classifyData, setClassifyData] = useState<{
@@ -70,6 +75,7 @@ export default function App() {
   const [diagnosis, setDiagnosis] = useState<DiagnosisResult | null>(null);
   const [diagnosisLoading, setDiagnosisLoading] = useState(false);
   const [diagnosisError, setDiagnosisError] = useState<string | null>(null);
+  const [profileError, setProfileError] = useState<string | null>(null);
   const [lastDebriefData, setLastDebriefData] = useState<{
     result: 'solved' | 'partial' | 'stuck' | 'timed_out' | 'skipped';
     stuckAt: StuckReason[];
@@ -91,6 +97,7 @@ export default function App() {
     scratchLastEdit.current = 0;
     setDiagnosis(null);
     setDiagnosisError(null);
+    setProfileError(null);
     setTutorData({ tutorMessages: 0, tutorTranscript: [] });
     setRetryInfo(null);
   };
@@ -125,7 +132,8 @@ export default function App() {
 
     const recentSessions = getRecentSessions(2);
     const historical = getAllAttempts();
-    const problem = selectNextProblem(problems, [], recentSessions, historical);
+    const comfortRange = eloSystem.getRecommendedRange().comfortable;
+    const problem = selectNextProblem(problems, [], recentSessions, historical, { min: comfortRange.min, max: comfortRange.max });
     setCurrentProblem(problem);
     setProblemIndex(1);
     resetProblemState();
@@ -177,11 +185,13 @@ export default function App() {
     // If we've hit the target, end the session
     if (sessionTarget && session.problems.length >= sessionTarget) {
       saveSession(session);
+      saveEloSystem(eloSystem);
       setSession(null);
       setSessionTarget(null);
       setSessionMode('normal');
       setProblemQueue([]);
       setRetryInfo(null);
+      setLastDelta(null);
       setPhase('DASHBOARD');
       return;
     }
@@ -209,7 +219,8 @@ export default function App() {
       // Normal mode: select via algorithm
       const recentSessions = getRecentSessions(2);
       const historical = getAllAttempts();
-      problem = selectNextProblem(problems, session.problems, recentSessions, historical);
+      const comfortRange = eloSystem.getRecommendedRange().comfortable;
+      problem = selectNextProblem(problems, session.problems, recentSessions, historical, { min: comfortRange.min, max: comfortRange.max });
       setRetryInfo(null);
     }
 
@@ -331,10 +342,17 @@ export default function App() {
       setSession(updated);
       saveSession(updated);
 
+      // Process elo rating
+      const eloEntry = eloSystem.processAttempt(attempt, currentProblem?.elo ?? null);
+      if (!('error' in eloEntry)) {
+        setLastDelta(eloEntry.delta);
+        saveEloSystem(eloSystem);
+      }
+
       // Generate profile every 3rd problem — pass latest diagnosis to avoid redundant analysis
       const allNow = deduplicateAttempts(getAllAttempts(), []);
       if (allNow.length >= 3 && allNow.length % 3 === 0) {
-        triggerProfileGeneration(allNow, result);
+        triggerProfileGeneration(allNow, result, setProfileError);
       }
     } catch (err) {
       setDiagnosisError(err instanceof Error ? err.message : 'Unknown error');
@@ -372,12 +390,16 @@ export default function App() {
   };
 
   const handleEndSession = () => {
-    if (session) saveSession(session);
+    if (session) {
+      saveSession(session);
+      saveEloSystem(eloSystem);
+    }
     setSession(null);
     setSessionTarget(null);
     setSessionMode('normal');
     setProblemQueue([]);
     setRetryInfo(null);
+    setLastDelta(null);
     setPhase('DASHBOARD');
   };
 
@@ -447,6 +469,7 @@ export default function App() {
             onRetryFailures={handleRetryFailures}
             hasWeaknesses={hasWeaknesses}
             hasFailures={hasFailures}
+            eloSystem={eloSystem}
           />
         )}
         {phase === 'SESSION_START' && (
@@ -469,24 +492,34 @@ export default function App() {
           <DebriefPhase result={solveData.result} onSubmit={handleDebriefSubmit} />
         )}
         {phase === 'DIAGNOSIS' && (
-          <DiagnosisPhase
-            diagnosis={diagnosis || {
-              patternCorrect: false,
-              correctPattern: '',
-              approachAssessment: '',
-              codeIssues: [],
-              failureMode: 'RECOGNITION',
-              lesson: '',
-              optimalApproach: '',
-            }}
-            userPattern={classifyData?.userPattern || 'Hashmap'}
-            userCode={solveData?.code}
-            loading={diagnosisLoading}
-            error={diagnosisError}
-            onNext={startNextProblem}
-            onEndSession={handleEndSession}
-            onRetry={handleRetryDiagnosis}
-          />
+          <>
+            <DiagnosisPhase
+              diagnosis={diagnosis || {
+                patternCorrect: false,
+                correctPattern: '',
+                approachAssessment: '',
+                codeIssues: [],
+                failureMode: 'RECOGNITION',
+                lesson: '',
+                optimalApproach: '',
+              }}
+              userPattern={classifyData?.userPattern || 'Hashmap'}
+              userCode={solveData?.code}
+              loading={diagnosisLoading}
+              error={diagnosisError}
+              onNext={startNextProblem}
+              onEndSession={handleEndSession}
+              onRetry={handleRetryDiagnosis}
+              problemElo={currentProblem?.elo}
+              ratingDelta={lastDelta}
+            />
+            {profileError && (
+              <div className="fixed bottom-16 left-1/2 -translate-x-1/2 bg-warning/10 border border-warning/30 text-warning text-xs px-4 py-2 rounded-md z-50">
+                Profile update failed: {profileError}
+                <button onClick={() => setProfileError(null)} className="ml-3 underline cursor-pointer">dismiss</button>
+              </div>
+            )}
+          </>
         )}
       </main>
 
@@ -545,14 +578,19 @@ function deduplicateAttempts(stored: ProblemAttempt[], sessionAttempts: ProblemA
   return merged;
 }
 
-/** Fire-and-forget profile generation — don't block the UI */
-function triggerProfileGeneration(allAttempts: ProblemAttempt[], latestDiagnosis?: DiagnosisResult): void {
+/** Profile generation — don't block the UI, but report errors via callback */
+function triggerProfileGeneration(
+  allAttempts: ProblemAttempt[],
+  latestDiagnosis?: DiagnosisResult,
+  onError?: (msg: string) => void,
+): void {
   generateProfile(allAttempts, latestDiagnosis)
     .then(profile => {
       saveDiagnosticProfile(profile);
     })
     .catch(err => {
       console.error('Profile generation failed:', err);
+      onError?.(err instanceof Error ? err.message : 'Profile generation failed');
     });
 }
 

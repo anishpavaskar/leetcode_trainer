@@ -74,6 +74,15 @@ html, body, #root {
   animation: fade-in-up 200ms ease;
 }
 
+/* Elo unknown pulse */
+@keyframes elo-pulse {
+  0%, 100% { opacity: 0.4; }
+  50% { opacity: 0.15; }
+}
+.elo-pulse {
+  animation: elo-pulse 2s ease-in-out infinite;
+}
+
 /* Active button press */
 button:active:not(:disabled) {
   transform: scale(0.98);

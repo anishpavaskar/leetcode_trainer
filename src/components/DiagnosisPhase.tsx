@@ -40,6 +40,8 @@ interface DiagnosisPhaseProps {
   onNext: () => void;
   onEndSession: () => void;
   onRetry?: () => void;
+  problemElo?: number;
+  ratingDelta?: number | null;
 }
 
 export default function DiagnosisPhase({
@@ -51,6 +53,8 @@ export default function DiagnosisPhase({
   onNext,
   onEndSession,
   onRetry,
+  problemElo,
+  ratingDelta,
 }: DiagnosisPhaseProps) {
   const diffContainerRef = useRef<HTMLDivElement>(null);
   const { percent: diffPercent, handleDragStart: handleDiffDragStart, cursor: diffCursor } = useDraggable(
@@ -119,6 +123,20 @@ export default function DiagnosisPhase({
     <div className="h-full overflow-y-auto p-8 animate-fade-in">
       <div className="max-w-2xl mx-auto space-y-8">
         <h2 className="text-2xl font-semibold tracking-tight text-text-primary">Diagnosis</h2>
+        {(problemElo || ratingDelta != null) && (
+          <div className="flex items-center gap-4 text-xs text-text-muted">
+            {problemElo && (
+              <span>
+                This was a <span className={`font-medium ${problemElo < 1400 ? 'text-success' : problemElo < 1700 ? 'text-accent' : problemElo < 2000 ? 'text-warning' : 'text-failure'}`}>{problemElo}</span> rated problem
+              </span>
+            )}
+            {ratingDelta != null && (
+              <span className={`font-semibold ${ratingDelta > 0 ? 'text-success' : ratingDelta < 0 ? 'text-failure' : 'text-text-muted'}`}>
+                Rating: {ratingDelta > 0 ? '+' : ''}{ratingDelta.toFixed(1)}
+              </span>
+            )}
+          </div>
+        )}
 
         {/* Pattern check */}
         <div className="flex items-center gap-4">

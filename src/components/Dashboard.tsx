@@ -1,6 +1,9 @@
 import { useState, useRef, useEffect, useCallback } from 'react';
 import type { ProblemAttempt, Session } from '../types';
 import { getSessions, getDiagnosticProfile, isStorageNearFull, exportAllData, importData } from '../lib/storage';
+import { getPercentile } from '../lib/elo';
+import type { EloRatingSystem, RatingResult, TrajectoryPoint, Diagnostics, RecommendedRanges } from '../lib/elo';
+import { generateRatingCard, copyRatingImage, downloadRatingImage } from '../lib/shareRating';
 
 interface DashboardProps {
   onStartSession: () => void;
@@ -8,6 +11,7 @@ interface DashboardProps {
   onRetryFailures?: () => void;
   hasWeaknesses?: boolean;
   hasFailures?: boolean;
+  eloSystem: EloRatingSystem;
 }
 
 function handleExport() {
@@ -21,7 +25,7 @@ function handleExport() {
   URL.revokeObjectURL(url);
 }
 
-export default function Dashboard({ onStartSession, onDrillWeaknesses, onRetryFailures, hasWeaknesses, hasFailures }: DashboardProps) {
+export default function Dashboard({ onStartSession, onDrillWeaknesses, onRetryFailures, hasWeaknesses, hasFailures, eloSystem }: DashboardProps) {
   const [refreshKey, setRefreshKey] = useState(0);
   const [importMsg, setImportMsg] = useState<{ text: string; isError: boolean } | null>(null);
   const importTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -68,6 +72,10 @@ export default function Dashboard({ onStartSession, onDrillWeaknesses, onRetryFa
   const stats = computeStats(allAttempts);
   const classifyAccByPattern = computeClassifyAccuracy(allAttempts);
   const trend = computeTrend(allSessions);
+  const eloRating = eloSystem.getRating();
+  const eloTrajectory = eloSystem.getTrajectory();
+  const eloDiagnostics = eloSystem.getDiagnostics();
+  const eloRecommended = eloSystem.getRecommendedRange();
 
   return (
     <div className="h-full overflow-y-auto p-6 animate-fade-in">
@@ -100,6 +108,15 @@ export default function Dashboard({ onStartSession, onDrillWeaknesses, onRetryFa
             </button>
           </div>
         </div>
+
+        {/* Elo Rating Hero Card */}
+        <EloHeroCard
+          rating={eloRating}
+          trajectory={eloTrajectory}
+          diagnostics={eloDiagnostics}
+          recommended={eloRecommended}
+          sessionCount={allSessions.length}
+        />
 
         {/* Diagnostic profile from Claude */}
         {profile && (
@@ -301,13 +318,205 @@ export default function Dashboard({ onStartSession, onDrillWeaknesses, onRetryFa
   );
 }
 
+interface EloHeroCardProps {
+  rating: RatingResult;
+  trajectory: TrajectoryPoint[];
+  diagnostics: Diagnostics | null;
+  recommended: RecommendedRanges;
+  sessionCount: number;
+}
+
+function EloHeroCard({ rating, trajectory, diagnostics, recommended, sessionCount }: EloHeroCardProps) {
+  const [sharing, setSharing] = useState(false);
+  const [shareMsg, setShareMsg] = useState<string | null>(null);
+
+  const handleShare = async () => {
+    setSharing(true);
+    try {
+      const canvas = await generateRatingCard({
+        rating: rating.rating,
+        percentile: getPercentile(rating.rating),
+        ratedProblems: rating.totalAttempts,
+        sessionCount,
+        confidence: rating.confidence,
+        solveRate: rating.solveRate,
+      });
+      const copied = await copyRatingImage(canvas);
+      if (copied) {
+        setShareMsg('Copied to clipboard');
+      } else {
+        downloadRatingImage(canvas);
+        setShareMsg('Downloaded');
+      }
+      setTimeout(() => setShareMsg(null), 2000);
+    } catch {
+      setShareMsg('Failed');
+      setTimeout(() => setShareMsg(null), 2000);
+    } finally {
+      setSharing(false);
+    }
+  };
+
+  if (rating.totalAttempts === 0) {
+    return (
+      <div className="rounded-lg bg-surface border border-white/[0.06] p-6">
+        <div className="flex items-center gap-4">
+          <div className="text-[64px] font-bold tracking-tight text-text-muted elo-pulse leading-none">???</div>
+          <div>
+            <div className="text-[11px] font-medium text-text-muted uppercase tracking-wider mb-1">Estimated Rating</div>
+            <p className="text-sm text-text-secondary">Complete 3 rated problems to get your Elo estimate.</p>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  const isLow = rating.confidence === 'low';
+  const progressPct = Math.max(0, Math.min(100, ((rating.rating - 800) / (2400 - 800)) * 100));
+  const percentile = getPercentile(rating.rating);
+
+  // Trend from trajectory
+  const trendDelta = trajectory.length >= 2
+    ? rating.rating - trajectory[0].rating + trajectory[0].delta
+    : null;
+
+  // Last 8 trajectory points for mini chart
+  const recentTrajectory = trajectory.slice(-8);
+
+  return (
+    <div className={`rounded-lg bg-surface border border-white/[0.06] p-6 space-y-4 ${isLow ? 'opacity-80' : ''}`}>
+      {/* Rating + Share */}
+      <div className="flex items-start justify-between">
+        <div>
+          <div className="text-[64px] font-bold tracking-tight text-accent leading-none tabular-nums">
+            {rating.rating.toLocaleString()}
+          </div>
+          <div className="text-[11px] font-medium text-text-muted uppercase tracking-wider mt-1">
+            Estimated Rating
+            {isLow && <span className="text-warning ml-2">Preliminary</span>}
+          </div>
+        </div>
+        <button
+          onClick={handleShare}
+          disabled={sharing}
+          className="rounded-md border border-white/10 text-text-secondary font-medium text-xs px-3 py-1.5 cursor-pointer transition-all duration-150 hover:bg-white/5 hover:text-text-primary disabled:opacity-40"
+        >
+          {shareMsg ?? (sharing ? 'Generating...' : 'Share Rating')}
+        </button>
+      </div>
+
+      {/* Progress bar */}
+      <div className="space-y-1.5">
+        <div className="h-1.5 bg-white/[0.04] rounded-full overflow-hidden">
+          <div
+            className="h-full bg-accent rounded-full transition-all duration-500"
+            style={{ width: `${progressPct}%` }}
+          />
+        </div>
+        <div className="flex justify-between text-[10px] text-text-muted tabular-nums">
+          <span>800</span>
+          <span className="text-accent font-medium">{percentile}</span>
+          <span>2400</span>
+        </div>
+      </div>
+
+      {/* Stats row */}
+      <div className="flex items-center gap-6 text-xs">
+        <span className="text-text-muted">
+          Confidence: <span className={rating.confidence === 'high' ? 'text-success' : rating.confidence === 'medium' ? 'text-accent' : 'text-warning'}>
+            {rating.confidence.charAt(0).toUpperCase() + rating.confidence.slice(1)}
+          </span>
+          <span className="text-text-muted/60 ml-1">({rating.totalAttempts} rated)</span>
+        </span>
+        <span className="text-text-muted">
+          Solve: <span className="text-text-primary">{rating.solveRate}%</span>
+        </span>
+        <span className="text-text-muted">
+          Clean: <span className="text-text-primary">{rating.cleanRate}%</span>
+        </span>
+        <span className="text-text-muted">
+          Pattern Acc: <span className="text-text-primary">{rating.patternAccuracy}%</span>
+        </span>
+        {trendDelta !== null && (
+          <span className={trendDelta > 0 ? 'text-success' : trendDelta < 0 ? 'text-failure' : 'text-text-muted'}>
+            {trendDelta > 0 ? '\u25B2' : trendDelta < 0 ? '\u25BC' : '\u2192'} {trendDelta > 0 ? '+' : ''}{Math.round(trendDelta)} overall
+          </span>
+        )}
+      </div>
+
+      {/* Rating trajectory (last 8) */}
+      {recentTrajectory.length >= 2 && (
+        <div className="pt-2 border-t border-white/[0.04]">
+          <div className="text-[10px] font-medium text-text-muted uppercase tracking-wider mb-2">Rating Trajectory</div>
+          <div className="flex items-end gap-1 h-10">
+            {recentTrajectory.map((pt, i) => {
+              const min = Math.min(...recentTrajectory.map(p => p.rating));
+              const max = Math.max(...recentTrajectory.map(p => p.rating));
+              const range = max - min || 1;
+              const height = 8 + ((pt.rating - min) / range) * 32;
+              return (
+                <div key={i} className="flex flex-col items-center gap-0.5 flex-1" title={`#${pt.attempt}: ${pt.title} (${pt.delta > 0 ? '+' : ''}${pt.delta})`}>
+                  <div
+                    className={`w-full rounded-sm transition-all duration-300 ${pt.delta >= 0 ? 'bg-success/60' : 'bg-failure/60'}`}
+                    style={{ height: `${height}px` }}
+                  />
+                  <span className="text-[9px] text-text-muted tabular-nums">{pt.rating}</span>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* Elo Leak Diagnostics */}
+      {diagnostics?.primaryLeak && (
+        <div className="pt-2 border-t border-white/[0.04]">
+          <div className="text-[10px] font-medium text-text-muted uppercase tracking-wider mb-2">Elo Leaks</div>
+          <div className="space-y-1.5">
+            {diagnostics.allLeaks.slice(0, 3).map(leak => (
+              <div key={leak.mode} className="flex items-center gap-3 text-xs">
+                <span className="text-text-secondary w-32 truncate">{leak.mode}</span>
+                <div className="flex-1 h-1 bg-white/[0.04] rounded-full overflow-hidden">
+                  <div
+                    className="h-full bg-failure/60 rounded-full"
+                    style={{ width: `${Math.min(100, (leak.totalEloLost / (diagnostics.allLeaks[0]?.totalEloLost || 1)) * 100)}%` }}
+                  />
+                </div>
+                <span className="text-failure tabular-nums w-16 text-right">-{leak.totalEloLost}</span>
+                <span className="text-text-muted tabular-nums w-12 text-right">({leak.count}x)</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Recommended Practice Range */}
+      <div className="pt-2 border-t border-white/[0.04]">
+        <div className="text-[10px] font-medium text-text-muted uppercase tracking-wider mb-2">Recommended Practice</div>
+        <div className="flex gap-4 text-xs">
+          <span className="text-text-muted">
+            Warmup: <span className="text-success tabular-nums">{recommended.warmup.min}–{recommended.warmup.max}</span>
+          </span>
+          <span className="text-text-muted">
+            Comfortable: <span className="text-accent tabular-nums">{recommended.comfortable.min}–{recommended.comfortable.max}</span>
+          </span>
+          <span className="text-text-muted">
+            Stretch: <span className="text-warning tabular-nums">{recommended.stretch.min}–{recommended.stretch.max}</span>
+          </span>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function EmptyState({ onStartSession }: { onStartSession: () => void }) {
   return (
     <div className="h-full flex items-center justify-center animate-fade-in">
       <div className="text-center max-w-md">
+        <div className="text-[64px] font-bold tracking-tight text-text-muted elo-pulse leading-none mb-4">???</div>
         <h2 className="text-3xl font-semibold tracking-tight text-text-primary mb-3">RECURSE</h2>
         <p className="text-sm text-text-secondary mb-8 leading-relaxed">
-          Complete 3 problems to generate your first diagnostic profile.
+          Complete 3 problems to generate your diagnostic profile and Elo rating.
         </p>
         <button
           onClick={onStartSession}

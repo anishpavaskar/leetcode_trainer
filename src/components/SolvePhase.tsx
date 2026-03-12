@@ -271,6 +271,11 @@ export default function SolvePhase({ problem, onComplete, timerDuration = 1800, 
           <span className="text-[10px]">{showProblem ? '\u25BC' : '\u25B6'}</span>
           <span>{problem.title}</span>
           <span className="text-text-muted">#{problem.lcNumber}</span>
+          {problem.elo && (
+            <span className={`text-[10px] font-medium rounded-full px-2 py-0.5 ${problem.elo < 1400 ? 'text-success bg-success/10' : problem.elo < 1700 ? 'text-accent bg-accent/10' : problem.elo < 2000 ? 'text-warning bg-warning/10' : 'text-failure bg-failure/10'}`}>
+              Elo {problem.elo}
+            </span>
+          )}
         </button>
         <Timer
           durationSeconds={timerDuration}

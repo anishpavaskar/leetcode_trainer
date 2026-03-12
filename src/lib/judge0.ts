@@ -10,30 +10,57 @@ export interface ExecutionResult {
   memory: number;
 }
 
-export async function executeCode(sourceCode: string, stdin: string = ""): Promise<ExecutionResult> {
-  const resp = await fetch(`${JUDGE0_URL}/submissions?base64_encoded=true&wait=true`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      source_code: btoa(unescape(encodeURIComponent(sourceCode))),
-      language_id: CPP_LANGUAGE_ID,
-      stdin: btoa(stdin),
-    }),
-  });
+const JUDGE0_TIMEOUT_MS = 30_000; // 30 second timeout
+const JUDGE0_RETRIES = 1;
 
-  if (!resp.ok) {
-    throw new Error(`Judge0 returned ${resp.status}`);
+export async function executeCode(sourceCode: string, stdin: string = ""): Promise<ExecutionResult> {
+  let lastError: Error | null = null;
+
+  for (let attempt = 0; attempt <= JUDGE0_RETRIES; attempt++) {
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), JUDGE0_TIMEOUT_MS);
+
+    try {
+      const resp = await fetch(`${JUDGE0_URL}/submissions?base64_encoded=true&wait=true`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          source_code: btoa(unescape(encodeURIComponent(sourceCode))),
+          language_id: CPP_LANGUAGE_ID,
+          stdin: btoa(stdin),
+        }),
+        signal: controller.signal,
+      });
+
+      clearTimeout(timeoutId);
+
+      if (!resp.ok) {
+        throw new Error(`Judge0 returned ${resp.status}`);
+      }
+
+      const result = await resp.json();
+      return {
+        stdout: result.stdout ? decodeURIComponent(escape(atob(result.stdout))) : "",
+        stderr: result.stderr ? decodeURIComponent(escape(atob(result.stderr))) : "",
+        compile_output: result.compile_output ? decodeURIComponent(escape(atob(result.compile_output))) : "",
+        status: result.status,
+        time: result.time,
+        memory: result.memory,
+      };
+    } catch (err) {
+      clearTimeout(timeoutId);
+      if (err instanceof DOMException && err.name === 'AbortError') {
+        lastError = new Error('Code execution timed out (30s). Try simplifying your solution.');
+      } else {
+        lastError = err instanceof Error ? err : new Error(String(err));
+      }
+      if (attempt < JUDGE0_RETRIES) {
+        await new Promise(r => setTimeout(r, 1000));
+      }
+    }
   }
 
-  const result = await resp.json();
-  return {
-    stdout: result.stdout ? decodeURIComponent(escape(atob(result.stdout))) : "",
-    stderr: result.stderr ? decodeURIComponent(escape(atob(result.stderr))) : "",
-    compile_output: result.compile_output ? decodeURIComponent(escape(atob(result.compile_output))) : "",
-    status: result.status,
-    time: result.time,
-    memory: result.memory,
-  };
+  throw lastError!;
 }
 
 /** Build a Compiler Explorer URL with code pre-filled */
