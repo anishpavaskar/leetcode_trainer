@@ -48,8 +48,7 @@ Selection uses weighted randomization:
 - **Pattern interleaving** to avoid consecutive same-pattern problems
 
 ## LeetCode Integration
-
-Full problem descriptions are fetched from LeetCode's GraphQL API and rendered with dark-theme styling. Results are cached in localStorage to avoid repeated requests. A CORS proxy fallback is used when direct requests are blocked.
+2000+ leetcode problems
 
 ## Tech Stack
 
