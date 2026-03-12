@@ -32,6 +32,22 @@ public:
 
 const MIN_PANEL_WIDTH = 120;
 
+function useRelativeTime(timestamp: number | null) {
+  const [, setTick] = useState(0);
+  useEffect(() => {
+    if (timestamp === null) return;
+    const id = setInterval(() => setTick(t => t + 1), 30_000);
+    return () => clearInterval(id);
+  }, [timestamp]);
+
+  if (timestamp === null) return null;
+  const seconds = Math.floor((Date.now() - timestamp) / 1000);
+  if (seconds < 5) return 'just now';
+  if (seconds < 60) return `${seconds}s ago`;
+  const minutes = Math.floor(seconds / 60);
+  return `${minutes}m ago`;
+}
+
 export default function SolvePhase({ problem, onComplete, timerDuration = 1800, initialNotes = '' }: SolvePhaseProps) {
   const [code, setCode] = useState(problem.starterCode || FALLBACK_CODE);
   const [notes, setNotes] = useState(initialNotes);
@@ -54,6 +70,13 @@ export default function SolvePhase({ problem, onComplete, timerDuration = 1800, 
   const [execResult, setExecResult] = useState<ExecutionResult | null>(null);
   const [execError, setExecError] = useState<string | null>(null);
   const [showOutput, setShowOutput] = useState(false);
+  const [runCount, setRunCount] = useState(0);
+  const runIdRef = useRef(0);
+  const [runTimestamp, setRunTimestamp] = useState<number | null>(null);
+  const [codeChangedSinceRun, setCodeChangedSinceRun] = useState(false);
+  const codeAtLastRun = useRef<string | null>(null);
+
+  const relativeTime = useRelativeTime(runTimestamp);
 
   // Output panel resizable
   const outputContainerRef = useRef<HTMLDivElement>(null);
@@ -67,6 +90,14 @@ export default function SolvePhase({ problem, onComplete, timerDuration = 1800, 
   );
 
   const tutorUserCount = tutorMessages.filter(m => m.role === 'user').length;
+
+  // Track code changes after a run
+  const handleCodeChange = useCallback((newCode: string) => {
+    setCode(newCode);
+    if (codeAtLastRun.current !== null && newCode !== codeAtLastRun.current) {
+      setCodeChangedSinceRun(true);
+    }
+  }, []);
 
   const handleTick = useCallback((remaining: number) => {
     setElapsed(timerDuration - remaining);
@@ -195,19 +226,29 @@ export default function SolvePhase({ problem, onComplete, timerDuration = 1800, 
   }, [outputHeight]);
 
   const handleRun = async () => {
+    const thisRunId = ++runIdRef.current;
     setRunning(true);
     setExecError(null);
     setExecResult(null);
     setShowOutput(true);
+    setRunCount(c => c + 1);
+    setCodeChangedSinceRun(false);
+    codeAtLastRun.current = code;
     try {
       const result = await executeCode(code);
+      if (runIdRef.current !== thisRunId) return; // stale result
       setExecResult(result);
       setHasRun(true);
+      setRunTimestamp(Date.now());
     } catch (err) {
+      if (runIdRef.current !== thisRunId) return; // stale result
       setExecError(err instanceof Error ? err.message : 'Execution failed');
       setHasRun(true);
+      setRunTimestamp(Date.now());
     } finally {
-      setRunning(false);
+      if (runIdRef.current === thisRunId) {
+        setRunning(false);
+      }
     }
   };
 
@@ -287,7 +328,7 @@ export default function SolvePhase({ problem, onComplete, timerDuration = 1800, 
           <div className="flex-1 flex flex-col min-h-0">
             <div className="flex-1 flex min-h-0" ref={editorScratchRef}>
               <div style={{ width: `${editorPercent}%` }} className="min-w-0">
-                <CodeEditor value={code} onChange={setCode} />
+                <CodeEditor value={code} onChange={handleCodeChange} />
               </div>
               <div
                 onMouseDown={handleEditorDragStart}
@@ -308,7 +349,11 @@ export default function SolvePhase({ problem, onComplete, timerDuration = 1800, 
 
             {/* Output panel — resizable */}
             {showOutput && (
-              <div ref={outputContainerRef} className="shrink-0 border-t border-border bg-code-bg flex flex-col" style={{ height: `${outputHeight}px` }}>
+              <div
+                ref={outputContainerRef}
+                className={`shrink-0 border-t border-border bg-code-bg flex flex-col transition-opacity duration-200 ${codeChangedSinceRun && !running ? 'opacity-60' : ''}`}
+                style={{ height: `${outputHeight}px` }}
+              >
                 {/* Drag handle */}
                 <div
                   onMouseDown={handleOutputDragStart}
@@ -316,7 +361,9 @@ export default function SolvePhase({ problem, onComplete, timerDuration = 1800, 
                 />
                 <div className="flex items-center justify-between px-4 py-1.5 border-b border-white/[0.03] shrink-0">
                   <div className="flex items-center gap-3">
-                    <span className="text-[11px] font-medium text-text-muted uppercase tracking-wider">Output</span>
+                    <span className="text-[11px] font-medium text-text-muted uppercase tracking-wider">
+                      Output{runCount > 0 && <span className="normal-case"> — Run #{runCount}</span>}
+                    </span>
                     {execResult && (
                       <span className={`text-[10px] font-medium rounded-full px-2 py-0.5 ${
                         execResult.status.id === 3 ? 'text-success bg-success/10' : 'text-failure bg-failure/10'
@@ -330,8 +377,14 @@ export default function SolvePhase({ problem, onComplete, timerDuration = 1800, 
                     {execResult?.memory && (
                       <span className="text-[10px] text-text-muted tabular-nums">{Math.round(execResult.memory)}KB</span>
                     )}
+                    {relativeTime && !running && (
+                      <span className="text-[10px] text-text-muted">ran {relativeTime}</span>
+                    )}
                   </div>
                   <div className="flex items-center gap-2">
+                    {codeChangedSinceRun && !running && (
+                      <span className="text-[10px] text-warning">Code changed since last run</span>
+                    )}
                     {(execError || execResult?.compile_output || execResult?.stderr) && (
                       <button
                         onClick={copyErrorText}
@@ -352,7 +405,7 @@ export default function SolvePhase({ problem, onComplete, timerDuration = 1800, 
                   {running && (
                     <div className="text-xs text-accent animate-pulse font-mono">Compiling and running...</div>
                   )}
-                  {execError && (
+                  {!running && execError && (
                     <div className="space-y-2">
                       <div className="text-xs text-failure font-mono whitespace-pre-wrap">{execError}</div>
                       <a
@@ -365,7 +418,7 @@ export default function SolvePhase({ problem, onComplete, timerDuration = 1800, 
                       </a>
                     </div>
                   )}
-                  {execResult && (
+                  {!running && execResult && (
                     <div className="space-y-1">
                       {execResult.compile_output && (
                         <pre className="text-xs font-mono text-failure whitespace-pre-wrap">{execResult.compile_output}</pre>
