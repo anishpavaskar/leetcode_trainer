@@ -3,7 +3,9 @@ import type { ProblemAttempt, Session } from '../types';
 import { getSessions, getDiagnosticProfile, isStorageNearFull, exportAllData, importData } from '../lib/storage';
 import { getPercentile } from '../lib/elo';
 import type { EloRatingSystem, RatingResult, TrajectoryPoint, Diagnostics, RecommendedRanges } from '../lib/elo';
-import { generateRatingCard, copyRatingImage, downloadRatingImage } from '../lib/shareRating';
+import { generateRatingCard, copyRatingImage, downloadRatingImage, pickRoastLine } from '../lib/shareRating';
+import { analyzeFromSessions } from '../lib/confusion-matrix';
+import type { ConfusionMatrix, ThinkingTraceAnalysis, ThinkingTrace, ThinkingStep } from '../lib/confusion-matrix';
 
 interface DashboardProps {
   onStartSession: () => void;
@@ -77,6 +79,11 @@ export default function Dashboard({ onStartSession, onDrillWeaknesses, onRetryFa
   const eloDiagnostics = eloSystem.getDiagnostics();
   const eloRecommended = eloSystem.getRecommendedRange();
 
+  // Confusion matrix + thinking traces (only after 5+ classified problems)
+  const fullDiag = allAttempts.length >= 5 ? analyzeFromSessions(allSessions) : null;
+  const confusion = fullDiag?.confusion ?? null;
+  const thinking = fullDiag?.thinking ?? null;
+
   return (
     <div className="h-full overflow-y-auto p-6 animate-fade-in">
       <div className="max-w-[1100px] mx-auto px-6 space-y-10">
@@ -114,8 +121,9 @@ export default function Dashboard({ onStartSession, onDrillWeaknesses, onRetryFa
           rating={eloRating}
           trajectory={eloTrajectory}
           diagnostics={eloDiagnostics}
+          confusion={confusion}
+          thinking={thinking}
           recommended={eloRecommended}
-          sessionCount={allSessions.length}
         />
 
         {/* Diagnostic profile from Claude */}
@@ -197,6 +205,16 @@ export default function Dashboard({ onStartSession, onDrillWeaknesses, onRetryFa
                 ))}
             </div>
           </div>
+        )}
+
+        {/* Pattern Confusion (confusion matrix) */}
+        {confusion && confusion.total >= 5 && (
+          <PatternConfusionSection confusion={confusion} />
+        )}
+
+        {/* How You Think (thinking traces) */}
+        {thinking && thinking.traces.length >= 5 && (
+          <ThinkingTraceSection thinking={thinking} />
         )}
 
         {/* Failure mode distribution */}
@@ -322,38 +340,54 @@ interface EloHeroCardProps {
   rating: RatingResult;
   trajectory: TrajectoryPoint[];
   diagnostics: Diagnostics | null;
+  confusion: ConfusionMatrix | null;
+  thinking: ThinkingTraceAnalysis | null;
   recommended: RecommendedRanges;
-  sessionCount: number;
 }
 
-function EloHeroCard({ rating, trajectory, diagnostics, recommended, sessionCount }: EloHeroCardProps) {
-  const [sharing, setSharing] = useState(false);
+function EloHeroCard({ rating, trajectory, diagnostics, confusion, thinking, recommended }: EloHeroCardProps) {
   const [shareMsg, setShareMsg] = useState<string | null>(null);
+  const [generating, setGenerating] = useState(false);
 
-  const handleShare = async () => {
-    setSharing(true);
+  const buildCanvas = async () => {
+    const roastLine = pickRoastLine({ diagnostics, confusion, thinking, rating });
+    return generateRatingCard({
+      rating: rating.rating,
+      percentile: getPercentile(rating.rating),
+      ratedProblems: rating.totalAttempts,
+      solveRate: rating.solveRate,
+      patternAccuracy: rating.patternAccuracy,
+      roastLine,
+    });
+  };
+
+  const handleCopy = async () => {
+    setGenerating(true);
     try {
-      const canvas = await generateRatingCard({
-        rating: rating.rating,
-        percentile: getPercentile(rating.rating),
-        ratedProblems: rating.totalAttempts,
-        sessionCount,
-        confidence: rating.confidence,
-        solveRate: rating.solveRate,
-      });
+      const canvas = await buildCanvas();
       const copied = await copyRatingImage(canvas);
-      if (copied) {
-        setShareMsg('Copied to clipboard');
-      } else {
-        downloadRatingImage(canvas);
-        setShareMsg('Downloaded');
-      }
+      setShareMsg(copied ? 'Copied!' : 'Copy failed — try download');
       setTimeout(() => setShareMsg(null), 2000);
     } catch {
       setShareMsg('Failed');
       setTimeout(() => setShareMsg(null), 2000);
     } finally {
-      setSharing(false);
+      setGenerating(false);
+    }
+  };
+
+  const handleDownload = async () => {
+    setGenerating(true);
+    try {
+      const canvas = await buildCanvas();
+      downloadRatingImage(canvas);
+      setShareMsg('Downloaded');
+      setTimeout(() => setShareMsg(null), 2000);
+    } catch {
+      setShareMsg('Failed');
+      setTimeout(() => setShareMsg(null), 2000);
+    } finally {
+      setGenerating(false);
     }
   };
 
@@ -396,13 +430,23 @@ function EloHeroCard({ rating, trajectory, diagnostics, recommended, sessionCoun
             {isLow && <span className="text-warning ml-2">Preliminary</span>}
           </div>
         </div>
-        <button
-          onClick={handleShare}
-          disabled={sharing}
-          className="rounded-md border border-white/10 text-text-secondary font-medium text-xs px-3 py-1.5 cursor-pointer transition-all duration-150 hover:bg-white/5 hover:text-text-primary disabled:opacity-40"
-        >
-          {shareMsg ?? (sharing ? 'Generating...' : 'Share Rating')}
-        </button>
+        <div className="flex items-center gap-2">
+          {shareMsg && <span className="text-[11px] text-success">{shareMsg}</span>}
+          <button
+            onClick={handleCopy}
+            disabled={generating}
+            className="rounded-md border border-white/10 text-text-secondary font-medium text-xs px-3 py-1.5 cursor-pointer transition-all duration-150 hover:bg-white/5 hover:text-text-primary disabled:opacity-40"
+          >
+            {generating ? 'Generating...' : 'Copy Image'}
+          </button>
+          <button
+            onClick={handleDownload}
+            disabled={generating}
+            className="rounded-md border border-white/10 text-text-secondary font-medium text-xs px-3 py-1.5 cursor-pointer transition-all duration-150 hover:bg-white/5 hover:text-text-primary disabled:opacity-40"
+          >
+            Download PNG
+          </button>
+        </div>
       </div>
 
       {/* Progress bar */}
@@ -525,6 +569,182 @@ function EmptyState({ onStartSession }: { onStartSession: () => void }) {
           Start Session
         </button>
       </div>
+    </div>
+  );
+}
+
+// ─── Pattern Confusion Section ──────────────────────────────────
+
+function PatternConfusionSection({ confusion }: { confusion: ConfusionMatrix }) {
+  return (
+    <div className="pt-2">
+      <div className="flex items-center gap-3 mb-5">
+        <div className="text-[11px] font-medium text-text-secondary uppercase tracking-wider">Pattern Confusion</div>
+        <span className="text-[10px] text-text-muted tabular-nums">
+          Classification accuracy: {Math.round(confusion.accuracy * 100)}% ({confusion.correct}/{confusion.total})
+        </span>
+      </div>
+
+      {/* Top confusions */}
+      {confusion.topConfusions.length > 0 && (
+        <div className="space-y-2 mb-5">
+          {confusion.topConfusions.slice(0, 6).map((c, i) => {
+            const tint = c.count >= 3 ? 'bg-failure/8' : c.count >= 2 ? 'bg-warning/8' : 'bg-white/[0.02]';
+            return (
+              <div key={i} className={`flex items-center gap-2 rounded-md px-3 py-2 ${tint}`}>
+                <span className="text-[11px] font-medium text-failure bg-failure/10 rounded-full px-2 py-0.5 shrink-0">
+                  {c.guessed}
+                </span>
+                <span className="text-text-muted text-xs">&rarr; was actually</span>
+                <span className="text-[11px] font-medium text-success bg-success/10 rounded-full px-2 py-0.5 shrink-0">
+                  {c.actual}
+                </span>
+                <span className="text-[11px] text-text-muted tabular-nums">({c.count}x)</span>
+                <span className="text-[10px] text-text-muted truncate ml-auto">{c.problems.join(', ')}</span>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {/* Blind spots */}
+      {confusion.blindSpots.length > 0 && (
+        <div className="mb-4">
+          <div className="text-[10px] font-medium text-failure uppercase tracking-wider mb-2">Blind Spots</div>
+          <div className="space-y-1">
+            {confusion.blindSpots.slice(0, 3).map((bs, i) => (
+              <div key={i} className="text-xs text-text-secondary">
+                You miss <span className="font-medium text-failure">{bs.actual}</span>{' '}
+                {Math.round(bs.missRate * 100)}% of the time
+                <span className="text-text-muted"> (seen {bs.totalSeen}, missed {Math.round(bs.missRate * bs.totalSeen)})</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Strong patterns */}
+      {confusion.strongPatterns.length > 0 && (
+        <div>
+          <div className="text-[10px] font-medium text-success uppercase tracking-wider mb-2">Strong</div>
+          <div className="flex gap-2 flex-wrap">
+            {confusion.strongPatterns.map(p => (
+              <span key={p} className="text-[11px] font-medium text-success bg-success/10 rounded-full px-2.5 py-0.5">
+                {p}
+              </span>
+            ))}
+            <span className="text-[10px] text-text-muted self-center">(never misidentified)</span>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ─── Thinking Trace Section ─────────────────────────────────────
+
+function ThinkingTraceSection({ thinking }: { thinking: ThinkingTraceAnalysis }) {
+  const [expandedTrace, setExpandedTrace] = useState<string | null>(null);
+  const { aggregate, behavioralProfile, traces } = thinking;
+
+  return (
+    <div className="pt-2">
+      <div className="text-[11px] font-medium text-text-secondary mb-5 uppercase tracking-wider">How You Think</div>
+
+      {/* Aggregate stats */}
+      <div className="flex gap-6 mb-5 text-xs">
+        <span className="text-text-muted">
+          Planning: <span className={`font-medium ${aggregate.planningRate >= 60 ? 'text-success' : aggregate.planningRate >= 30 ? 'text-warning' : 'text-failure'}`}>
+            {aggregate.planningRate}%
+          </span>
+        </span>
+        <span className="text-text-muted">
+          Pseudocode: <span className={`font-medium ${aggregate.pseudocodeRate >= 30 ? 'text-success' : 'text-warning'}`}>
+            {aggregate.pseudocodeRate}%
+          </span>
+        </span>
+        <span className="text-text-muted">
+          Rush rate: <span className={`font-medium ${aggregate.rushRate <= 20 ? 'text-success' : aggregate.rushRate <= 40 ? 'text-warning' : 'text-failure'}`}>
+            {aggregate.rushRate}%
+          </span>
+        </span>
+        <span className="text-text-muted">
+          Pattern acc: <span className="font-medium text-text-primary">{aggregate.patternAccuracy}%</span>
+          {aggregate.closeAccuracy > aggregate.patternAccuracy && (
+            <span className="text-text-muted/60"> ({aggregate.closeAccuracy}% close)</span>
+          )}
+        </span>
+      </div>
+
+      {/* Behavioral profile */}
+      {behavioralProfile.length > 0 && (
+        <div className="space-y-2 mb-5">
+          {behavioralProfile.map((insight, i) => (
+            <div key={i} className="flex items-start gap-2 text-sm text-text-secondary">
+              <span className="text-accent mt-0.5 shrink-0">&#x2022;</span>
+              <span className="leading-relaxed">{insight}</span>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {/* Per-problem trace list (clickable) */}
+      {traces.length > 0 && (
+        <div className="space-y-1">
+          <div className="text-[10px] font-medium text-text-muted uppercase tracking-wider mb-2">Problem Traces</div>
+          {traces.slice(-10).reverse().map(trace => (
+            <div key={trace.problemId}>
+              <button
+                onClick={() => setExpandedTrace(expandedTrace === trace.problemId ? null : trace.problemId)}
+                className="w-full flex items-center gap-3 py-1.5 text-xs text-text-secondary hover:text-text-primary cursor-pointer transition-colors"
+              >
+                <span className="text-[10px] text-text-muted">{expandedTrace === trace.problemId ? '\u25BC' : '\u25B6'}</span>
+                <span className="truncate flex-1 text-left">{trace.title}</span>
+                <span className={`text-[10px] font-medium rounded-full px-2 py-0.5 ${
+                  trace.result === 'solved' ? 'text-success bg-success/10' : 'text-failure bg-failure/10'
+                }`}>
+                  {trace.result}
+                </span>
+                <span className="text-[10px] text-text-muted truncate max-w-[200px]">{trace.summary}</span>
+              </button>
+              {expandedTrace === trace.problemId && (
+                <ThinkingTimeline trace={trace} />
+              )}
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ─── Thinking Timeline (shared between Dashboard and DiagnosisPhase) ──
+
+function ThinkingTimeline({ trace }: { trace: ThinkingTrace }) {
+  const qualityDot = (q?: ThinkingStep['quality']) => {
+    if (q === 'strong') return 'bg-success';
+    if (q === 'weak') return 'bg-failure';
+    return 'bg-warning';
+  };
+
+  return (
+    <div className="ml-6 pl-4 border-l border-white/[0.06] py-2 space-y-2">
+      <div className="text-[10px] text-text-muted mb-1">{trace.summary}</div>
+      {trace.steps.map((step, i) => (
+        <div key={i} className="flex items-start gap-2">
+          <div className={`w-2 h-2 rounded-full mt-1 shrink-0 ${qualityDot(step.quality)}`} />
+          <div className="min-w-0">
+            <span className="text-[10px] font-semibold text-text-muted uppercase tracking-wider">{step.phase}</span>
+            <span className="text-xs text-text-secondary ml-2">{step.description}</span>
+          </div>
+        </div>
+      ))}
+      {trace.failurePoint && (
+        <div className="flex items-start gap-2 mt-1 px-2 py-1 rounded bg-failure/5">
+          <span className="text-[10px] text-failure font-medium">Critical failure:</span>
+          <span className="text-[10px] text-text-secondary">{trace.failurePoint.description}</span>
+        </div>
+      )}
     </div>
   );
 }

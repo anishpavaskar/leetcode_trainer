@@ -1,13 +1,90 @@
+import type { Diagnostics, RatingResult } from './elo';
+import type { ConfusionMatrix, ThinkingTraceAnalysis } from './confusion-matrix';
+
+/** Pick the most dramatic roast line from available diagnostics */
+export function pickRoastLine(opts: {
+  diagnostics: Diagnostics | null;
+  confusion: ConfusionMatrix | null;
+  thinking: ThinkingTraceAnalysis | null;
+  rating: RatingResult;
+}): string {
+  const { diagnostics, confusion, thinking, rating } = opts;
+  const candidates: { text: string; score: number }[] = [];
+
+  // From confusion matrix — pattern mix-ups
+  if (confusion && confusion.topConfusions.length > 0) {
+    const top = confusion.topConfusions[0];
+    if (top.count >= 2) {
+      const rate = Math.round((top.count / confusion.total) * 100);
+      candidates.push({
+        text: `You confuse ${top.guessed} with ${top.actual} ${rate > 0 ? rate + '% of the time' : top.count + 'x in a row'}`,
+        score: top.count * 10 + rate,
+      });
+    }
+  }
+
+  // From elo leaks — failure modes costing elo
+  if (diagnostics?.primaryLeak) {
+    const leak = diagnostics.primaryLeak;
+    if (leak.totalEloLost >= 10) {
+      candidates.push({
+        text: `${leak.mode} costs you ${Math.round(leak.totalEloLost)} Elo`,
+        score: leak.totalEloLost,
+      });
+    }
+  }
+
+  // From thinking traces — rush rate / planning
+  if (thinking) {
+    if (thinking.aggregate.rushRate >= 50) {
+      candidates.push({
+        text: `You skip planning on ${thinking.aggregate.rushRate}% of problems`,
+        score: thinking.aggregate.rushRate,
+      });
+    }
+    if (thinking.aggregate.pseudocodeRate === 0 && thinking.aggregate.planningRate < 20) {
+      candidates.push({
+        text: 'You dive into code without thinking every single time',
+        score: 80,
+      });
+    }
+  }
+
+  // From blind spots
+  if (confusion?.blindSpots && confusion.blindSpots.length > 0) {
+    const bs = confusion.blindSpots[0];
+    const missRate = Math.round(bs.missRate * 100);
+    if (missRate >= 50) {
+      candidates.push({
+        text: `You miss ${bs.actual} ${missRate}% of the time`,
+        score: missRate,
+      });
+    }
+  }
+
+  // Low pattern accuracy
+  if (rating.patternAccuracy < 40 && rating.totalAttempts >= 5) {
+    candidates.push({
+      text: `You misidentify the pattern on ${100 - rating.patternAccuracy}% of problems`,
+      score: 100 - rating.patternAccuracy,
+    });
+  }
+
+  // Pick the most dramatic
+  candidates.sort((a, b) => b.score - a.score);
+  return candidates[0]?.text || '';
+}
+
 /** Generate a shareable rating card as a canvas image */
 export async function generateRatingCard(opts: {
   rating: number;
   percentile: string;
   ratedProblems: number;
-  sessionCount: number;
-  confidence?: string;
-  solveRate?: number;
+  solveRate: number;
+  patternAccuracy: number;
+  roastLine: string;
 }): Promise<HTMLCanvasElement> {
-  const { rating, percentile, ratedProblems, sessionCount, confidence, solveRate } = opts;
+  const { rating, percentile, ratedProblems, solveRate, patternAccuracy, roastLine } = opts;
   const W = 1200;
   const H = 630;
 
@@ -25,79 +102,76 @@ export async function generateRatingCard(opts: {
   ctx.lineWidth = 2;
   ctx.strokeRect(1, 1, W - 2, H - 2);
 
-  // RECURSE logo
+  // RECURSE logo — top left
   ctx.fillStyle = '#388bfd';
-  ctx.font = '600 18px Inter, system-ui, sans-serif';
-  ctx.letterSpacing = '3px';
-  ctx.textAlign = 'center';
-  ctx.fillText('RECURSE', W / 2, 80);
-
-  // Giant rating number
-  ctx.fillStyle = '#388bfd';
-  ctx.font = '700 120px Inter, system-ui, sans-serif';
-  ctx.letterSpacing = '0px';
-  ctx.fillText(rating.toLocaleString(), W / 2, 280);
-
-  // Subtitle
-  ctx.fillStyle = '#8b949e';
-  ctx.font = '500 22px Inter, system-ui, sans-serif';
+  ctx.font = '700 20px Inter, system-ui, sans-serif';
   ctx.letterSpacing = '4px';
-  ctx.fillText(`ESTIMATED RATING  —  ${percentile.toUpperCase()}`, W / 2, 330);
+  ctx.textAlign = 'left';
+  ctx.fillText('RECURSE', 60, 60);
 
-  // Stats line
-  ctx.fillStyle = '#484f58';
-  ctx.font = '400 18px Inter, system-ui, sans-serif';
+  // Giant rating number — center
+  ctx.fillStyle = '#f0f6fc';
+  ctx.font = '700 140px Inter, system-ui, sans-serif';
   ctx.letterSpacing = '0px';
-  ctx.fillText(
-    `Based on ${ratedProblems} problem${ratedProblems !== 1 ? 's' : ''} across ${sessionCount} session${sessionCount !== 1 ? 's' : ''}`,
-    W / 2,
-    400,
-  );
+  ctx.textAlign = 'center';
+  ctx.fillText(rating.toLocaleString(), W / 2, 270);
+
+  // Percentile — below rating
+  ctx.fillStyle = '#388bfd';
+  ctx.font = '600 28px Inter, system-ui, sans-serif';
+  ctx.letterSpacing = '0px';
+  ctx.fillText(percentile, W / 2, 320);
 
   // Rating bar (800 to 2400)
-  const barY = 460;
-  const barW = 600;
-  const barH = 8;
+  const barY = 360;
+  const barW = 500;
+  const barH = 6;
   const barX = (W - barW) / 2;
 
   // Track
   ctx.fillStyle = '#21262d';
   ctx.beginPath();
-  ctx.roundRect(barX, barY, barW, barH, 4);
+  ctx.roundRect(barX, barY, barW, barH, 3);
   ctx.fill();
 
   // Fill
   const pct = Math.min(1, Math.max(0, (rating - 800) / (2400 - 800)));
   ctx.fillStyle = '#388bfd';
   ctx.beginPath();
-  ctx.roundRect(barX, barY, barW * pct, barH, 4);
+  ctx.roundRect(barX, barY, barW * pct, barH, 3);
   ctx.fill();
 
   // Bar labels
   ctx.fillStyle = '#484f58';
-  ctx.font = '400 13px Inter, system-ui, sans-serif';
+  ctx.font = '400 12px Inter, system-ui, sans-serif';
   ctx.textAlign = 'left';
-  ctx.fillText('800', barX, barY + 30);
+  ctx.fillText('800', barX, barY + 24);
   ctx.textAlign = 'right';
-  ctx.fillText('2400', barX + barW, barY + 30);
+  ctx.fillText('2400', barX + barW, barY + 24);
 
-  // Confidence + solve rate line
-  if (confidence || solveRate !== undefined) {
-    ctx.fillStyle = '#484f58';
-    ctx.font = '400 16px Inter, system-ui, sans-serif';
-    ctx.letterSpacing = '0px';
-    ctx.textAlign = 'center';
-    const parts: string[] = [];
-    if (confidence) parts.push(`Confidence: ${confidence.charAt(0).toUpperCase() + confidence.slice(1)}`);
-    if (solveRate !== undefined) parts.push(`Solve Rate: ${solveRate}%`);
-    ctx.fillText(parts.join('  ·  '), W / 2, 440);
+  // Stats row
+  ctx.fillStyle = '#8b949e';
+  ctx.font = '400 18px Inter, system-ui, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.letterSpacing = '0px';
+  ctx.fillText(
+    `${ratedProblems} problems  |  ${solveRate}% solve  |  ${patternAccuracy}% pattern accuracy`,
+    W / 2,
+    430,
+  );
+
+  // Roast line — the hook
+  if (roastLine) {
+    ctx.fillStyle = '#f0f6fc';
+    ctx.font = 'italic 500 20px Inter, system-ui, sans-serif';
+    ctx.fillText(`"${roastLine}"`, W / 2, 490);
   }
 
   // Footer
   ctx.fillStyle = '#484f58';
   ctx.font = '400 16px Inter, system-ui, sans-serif';
   ctx.textAlign = 'center';
-  ctx.fillText('recurse-nine.vercel.app', W / 2, H - 40);
+  ctx.fillText('get yours \u2192 recurse-nine.vercel.app', W / 2, H - 40);
 
   return canvas;
 }

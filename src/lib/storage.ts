@@ -33,19 +33,50 @@ export function getAllAttempts(): ProblemAttempt[] {
   return getSessions().flatMap(s => s.problems);
 }
 
-export function getApiKey(): string {
+export function getApiKey(): string | null {
   const envKey = import.meta.env.VITE_ANTHROPIC_API_KEY;
   if (envKey && envKey !== 'your-api-key-here') return envKey;
   const settings = localStorage.getItem(SETTINGS_KEY);
   if (settings) {
-    const parsed = JSON.parse(settings);
-    return parsed.apiKey || '';
+    try {
+      const parsed = JSON.parse(settings);
+      return parsed.apiKey || null;
+    } catch {
+      return null;
+    }
   }
-  return '';
+  return null;
+}
+
+export function hasApiKey(): boolean {
+  return getApiKey() !== null;
 }
 
 export function saveApiKey(key: string): void {
   localStorage.setItem(SETTINGS_KEY, JSON.stringify({ apiKey: key }));
+}
+
+// Free trial tracking
+const FREE_TRIAL_KEY = 'recurse-free-used';
+const FREE_TRIAL_LIMIT = 3;
+
+export function getFreeTrialUsed(): number {
+  const raw = localStorage.getItem(FREE_TRIAL_KEY);
+  if (!raw) return 0;
+  const n = parseInt(raw, 10);
+  return isNaN(n) ? 0 : n;
+}
+
+export function incrementFreeTrial(): void {
+  localStorage.setItem(FREE_TRIAL_KEY, String(getFreeTrialUsed() + 1));
+}
+
+export function isFreeTrialExhausted(): boolean {
+  return getFreeTrialUsed() >= FREE_TRIAL_LIMIT;
+}
+
+export function getFreeTrialRemaining(): number {
+  return Math.max(0, FREE_TRIAL_LIMIT - getFreeTrialUsed());
 }
 
 const PROFILE_KEY = 'xray-profile';

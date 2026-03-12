@@ -40,8 +40,69 @@ function buildHistorySummary(history: ProblemAttempt[]): string {
   return summary;
 }
 
-async function callClaude(
+async function callClaudeDirect(
   apiKey: string,
+  system: string,
+  prompt: string,
+  maxTokens: number,
+  model: string,
+): Promise<string> {
+  const response = await fetch('https://api.anthropic.com/v1/messages', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'x-api-key': apiKey,
+      'anthropic-version': '2023-06-01',
+      'anthropic-dangerous-direct-browser-access': 'true',
+    },
+    body: JSON.stringify({
+      model,
+      max_tokens: maxTokens,
+      system,
+      messages: [{ role: 'user', content: prompt }],
+    }),
+  });
+
+  if (!response.ok) {
+    const error = await response.text();
+    const status = response.status;
+    if (status >= 400 && status < 500 && status !== 429) {
+      throw new Error(`Claude API error (${status}): ${error}`);
+    }
+    throw new Error(`Claude API error (${status}): ${error}`);
+  }
+
+  const data = await response.json();
+  return data.content[0].text;
+}
+
+async function callClaudeProxy(
+  system: string,
+  prompt: string,
+  maxTokens: number,
+  model: string,
+): Promise<string> {
+  const response = await fetch('/api/diagnose', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ system, prompt, maxTokens, model }),
+  });
+
+  if (!response.ok) {
+    const body = await response.json().catch(() => ({ error: 'Unknown error' }));
+    const msg = body.error || `Proxy error (${response.status})`;
+    if (response.status === 429) {
+      throw new Error('FREE_TRIAL_EXHAUSTED');
+    }
+    throw new Error(msg);
+  }
+
+  const data = await response.json();
+  return data.content[0].text;
+}
+
+async function callClaude(
+  apiKey: string | null,
   system: string,
   prompt: string,
   maxTokens = 1000,
@@ -52,42 +113,20 @@ async function callClaude(
 
   for (let attempt = 0; attempt <= retries; attempt++) {
     try {
-      const response = await fetch('https://api.anthropic.com/v1/messages', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'x-api-key': apiKey,
-          'anthropic-version': '2023-06-01',
-          'anthropic-dangerous-direct-browser-access': 'true',
-        },
-        body: JSON.stringify({
-          model,
-          max_tokens: maxTokens,
-          system,
-          messages: [{ role: 'user', content: prompt }],
-        }),
-      });
-
-      if (!response.ok) {
-        const error = await response.text();
-        const status = response.status;
-        // Don't retry client errors (4xx) except 429 (rate limit) and 529 (overloaded)
-        if (status >= 400 && status < 500 && status !== 429) {
-          throw new Error(`Claude API error (${status}): ${error}`);
-        }
-        throw new Error(`Claude API error (${status}): ${error}`);
+      if (apiKey) {
+        return await callClaudeDirect(apiKey, system, prompt, maxTokens, model);
+      } else {
+        return await callClaudeProxy(system, prompt, maxTokens, model);
       }
-
-      const data = await response.json();
-      return data.content[0].text;
     } catch (err) {
       lastError = err instanceof Error ? err : new Error(String(err));
+      // Don't retry free trial exhaustion or non-retryable client errors
+      if (lastError.message === 'FREE_TRIAL_EXHAUSTED') throw lastError;
       const isRetryable = lastError.message.includes('(429)') ||
         lastError.message.includes('(529)') ||
         lastError.message.includes('(5') ||
         lastError.message.includes('Failed to fetch');
       if (!isRetryable || attempt >= retries) break;
-      // Exponential backoff: 1s, 2s
       await new Promise(r => setTimeout(r, 1000 * (attempt + 1)));
     }
   }
@@ -120,7 +159,6 @@ export async function callTutor(
   conversation: TutorMessage[],
 ): Promise<string> {
   const apiKey = getApiKey();
-  if (!apiKey) throw new Error('No API key configured.');
 
   const contextPrompt = `PROBLEM: ${problem.title} (#${problem.lcNumber})
 DESCRIPTION: ${problem.description}
@@ -129,6 +167,14 @@ CONSTRAINTS: ${problem.constraints}
 USER'S CURRENT CODE:
 ${currentCode}`;
 
+  const fullPrompt = `${contextPrompt}\n\nCONVERSATION:\n${conversation.map(m => `${m.role.toUpperCase()}: ${m.content}`).join('\n')}`;
+
+  if (!apiKey) {
+    // Use proxy for free trial — simplified single-message call
+    return callClaude(null, TUTOR_SYSTEM, fullPrompt, 300, MODEL_DIAGNOSIS);
+  }
+
+  // Direct API call with multi-turn messages
   const messages = [
     { role: 'user' as const, content: contextPrompt },
     { role: 'assistant' as const, content: 'I can see the problem and your code. What would you like help with?' },
@@ -174,9 +220,7 @@ export async function analyzeSolution(
   }
 
   const apiKey = getApiKey();
-  if (!apiKey) {
-    throw new Error('No API key configured. Please set your Anthropic API key.');
-  }
+  // apiKey can be null for free trial — callClaude handles routing
 
   const timeMinutes = Math.round(attempt.timeSpent / 60);
   const historySummary = buildHistorySummary(history);
@@ -284,9 +328,6 @@ export async function generateProfile(
   latestDiagnosis?: DiagnosisResult,
 ): Promise<DiagnosticProfile> {
   const apiKey = getApiKey();
-  if (!apiKey) {
-    throw new Error('No API key configured.');
-  }
 
   const total = allAttempts.length;
   const correctClassify = allAttempts.filter(a => a.userPattern === a.actualPattern).length;

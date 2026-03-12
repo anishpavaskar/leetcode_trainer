@@ -1,6 +1,8 @@
-import React, { useEffect, useRef } from 'react';
-import type { DiagnosisResult, PatternType } from '../types';
+import React, { useEffect, useRef, useMemo } from 'react';
+import type { DiagnosisResult, PatternType, ProblemAttempt } from '../types';
 import { useDraggable } from '../hooks/useDraggable';
+import { buildSingleTraceFromAttempt } from '../lib/confusion-matrix';
+import type { ThinkingStep } from '../lib/confusion-matrix';
 
 function renderCodeWithHighlights(userCode: string, fixedCode: string): React.ReactNode {
   const userLines = userCode.split('\n');
@@ -42,6 +44,7 @@ interface DiagnosisPhaseProps {
   onRetry?: () => void;
   problemElo?: number;
   ratingDelta?: number | null;
+  currentAttempt?: ProblemAttempt | null;
 }
 
 export default function DiagnosisPhase({
@@ -55,6 +58,7 @@ export default function DiagnosisPhase({
   onRetry,
   problemElo,
   ratingDelta,
+  currentAttempt,
 }: DiagnosisPhaseProps) {
   const diffContainerRef = useRef<HTMLDivElement>(null);
   const { percent: diffPercent, handleDragStart: handleDiffDragStart, cursor: diffCursor } = useDraggable(
@@ -241,6 +245,11 @@ export default function DiagnosisPhase({
           </p>
         </div>
 
+        {/* Thinking trace */}
+        {currentAttempt && (
+          <ThinkingTraceDisplay attempt={currentAttempt} problemElo={problemElo ?? null} />
+        )}
+
         {/* Actions */}
         <div className="flex gap-3 pt-2">
           <button
@@ -257,6 +266,49 @@ export default function DiagnosisPhase({
           </button>
         </div>
       </div>
+    </div>
+  );
+}
+
+// ─── Thinking Trace Display ─────────────────────────────────────
+
+function ThinkingTraceDisplay({ attempt, problemElo }: { attempt: ProblemAttempt; problemElo: number | null }) {
+  const trace = useMemo(() => buildSingleTraceFromAttempt(attempt, problemElo), [attempt, problemElo]);
+
+  const qualityDot = (q?: ThinkingStep['quality']) => {
+    if (q === 'strong') return 'bg-success';
+    if (q === 'weak') return 'bg-failure';
+    return 'bg-warning';
+  };
+
+  return (
+    <div>
+      <h3 className="text-[11px] font-medium text-text-muted mb-3 uppercase tracking-wider">
+        Your Thinking Trace
+      </h3>
+      <div className="text-xs text-text-secondary mb-3">{trace.summary}</div>
+
+      {/* Vertical timeline */}
+      <div className="pl-3 border-l-2 border-white/[0.06] space-y-3">
+        {trace.steps.map((step, i) => (
+          <div key={i} className="flex items-start gap-2.5 relative">
+            {/* Dot on the timeline line */}
+            <div className={`w-2.5 h-2.5 rounded-full shrink-0 mt-0.5 -ml-[calc(0.75rem+1.25px)] ${qualityDot(step.quality)}`} />
+            <div className="min-w-0">
+              <span className="text-[10px] font-bold text-text-muted uppercase tracking-wider">{step.phase}</span>
+              <p className="text-xs text-text-secondary leading-relaxed mt-0.5">{step.description}</p>
+            </div>
+          </div>
+        ))}
+      </div>
+
+      {/* Failure point callout */}
+      {trace.failurePoint && (
+        <div className="mt-3 rounded-md bg-failure/5 border border-failure/10 px-4 py-2.5 flex items-start gap-2">
+          <span className="text-failure text-xs font-semibold shrink-0">Critical failure:</span>
+          <span className="text-xs text-text-secondary">{trace.failurePoint.description}</span>
+        </div>
+      )}
     </div>
   );
 }

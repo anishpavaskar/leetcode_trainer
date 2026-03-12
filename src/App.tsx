@@ -11,7 +11,7 @@ import type {
   FailureMode,
 } from './types';
 import { computeScratchpadMetrics } from './lib/scratchpadMetrics';
-import { getApiKey, saveSession, getRecentSessions, getAllAttempts, saveDiagnosticProfile, getSessions } from './lib/storage';
+import { hasApiKey as checkHasApiKey, saveSession, getRecentSessions, getAllAttempts, saveDiagnosticProfile, getSessions, incrementFreeTrial, isFreeTrialExhausted } from './lib/storage';
 import { selectNextProblem, selectWeaknessProblems, getRetryableProblemIds } from './lib/problemSelector';
 import { analyzeSolution, generateProfile } from './lib/claude';
 import { EloRatingSystem, loadEloSystem, saveEloSystem } from './lib/elo';
@@ -33,8 +33,13 @@ function generateId(): string {
   return `session-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 }
 
+function inSessionCheck(phase: AppPhase): boolean {
+  return phase !== 'DASHBOARD' && phase !== 'SESSION_START' && phase !== 'RETRY_PICKER' && phase !== 'LIBRARY' && phase !== 'LIBRARY_SOLVE';
+}
+
 export default function App() {
-  const [hasApiKey, setHasApiKey] = useState(() => !!getApiKey());
+  const [hasApiKey, setHasApiKey] = useState(() => checkHasApiKey());
+  const [showLanding, setShowLanding] = useState(() => !checkHasApiKey() && getSessions().length === 0);
   const [phase, setPhase] = useState<AppPhase>('DASHBOARD');
   const [session, setSession] = useState<Session | null>(null);
   const [currentProblem, setCurrentProblem] = useState<Problem | null>(null);
@@ -348,6 +353,11 @@ export default function App() {
       setSession(updated);
       saveSession(updated);
 
+      // Track free trial usage
+      if (!hasApiKey) {
+        incrementFreeTrial();
+      }
+
       // Process elo rating
       const eloEntry = eloSystem.processAttempt(attempt, currentProblem?.elo ?? null);
       if (!('error' in eloEntry)) {
@@ -409,9 +419,24 @@ export default function App() {
     setPhase('DASHBOARD');
   };
 
-  // API key setup
-  if (!hasApiKey) {
-    return <ApiKeySetup onComplete={() => setHasApiKey(true)} />;
+  // Landing page — show when no API key AND no prior sessions
+  if (showLanding) {
+    return (
+      <ApiKeySetup
+        onComplete={() => { setHasApiKey(true); setShowLanding(false); }}
+        onFreeTrial={() => { setShowLanding(false); handleStartSession(); }}
+      />
+    );
+  }
+
+  // After free trial exhausted with no API key, prompt for key
+  if (!hasApiKey && isFreeTrialExhausted() && !inSessionCheck(phase)) {
+    return (
+      <ApiKeySetup
+        onComplete={() => { setHasApiKey(true); }}
+        onFreeTrial={() => {}} // disabled — exhausted
+      />
+    );
   }
 
   // Compute whether drill/retry buttons should show
@@ -419,7 +444,7 @@ export default function App() {
   const hasWeaknesses = allHistorical.length >= 4; // Need some history for meaningful weakness detection
   const hasFailures = getRetryableProblemIds(allHistorical).length > 0;
 
-  const inSession = phase !== 'DASHBOARD' && phase !== 'SESSION_START' && phase !== 'RETRY_PICKER' && phase !== 'LIBRARY' && phase !== 'LIBRARY_SOLVE';
+  const inSession = inSessionCheck(phase);
   const isMac = /Mac|iPhone|iPad/.test(navigator.platform);
 
   return (
@@ -556,6 +581,7 @@ export default function App() {
               onRetry={handleRetryDiagnosis}
               problemElo={currentProblem?.elo}
               ratingDelta={lastDelta}
+              currentAttempt={session?.problems.at(-1) ?? null}
             />
             {profileError && (
               <div className="fixed bottom-16 left-1/2 -translate-x-1/2 bg-warning/10 border border-warning/30 text-warning text-xs px-4 py-2 rounded-md z-50">
