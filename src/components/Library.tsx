@@ -21,7 +21,7 @@ interface LibraryProps {
   onStartSession: () => void;
 }
 
-export default function Library({ onSolve, onBack, onStartSession }: LibraryProps) {
+export default function Library({ onSolve, onBack }: LibraryProps) {
   const [allProblems, setAllProblems] = useState<LibraryProblem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -40,7 +40,7 @@ export default function Library({ onSolve, onBack, onStartSession }: LibraryProp
 
   // Debounced search
   const [debouncedSearch, setDebouncedSearch] = useState('');
-  const debounceRef = useRef<ReturnType<typeof setTimeout>>();
+  const debounceRef = useRef<ReturnType<typeof setTimeout>>(undefined);
 
   // Solved problem IDs
   const solvedIds = useMemo(() => {

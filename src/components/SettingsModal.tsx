@@ -6,7 +6,7 @@ interface SettingsModalProps {
 }
 
 export default function SettingsModal({ onClose }: SettingsModalProps) {
-  const [key, setKey] = useState(getApiKey());
+  const [key, setKey] = useState(getApiKey() ?? '');
   const [saved, setSaved] = useState(false);
 
   useEffect(() => {

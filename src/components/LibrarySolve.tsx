@@ -52,7 +52,7 @@ export default function LibrarySolve({ problem, isCurated, onBack, onStartSessio
   // Timer state (optional)
   const [timerRunning, setTimerRunning] = useState(false);
   const [timerSeconds, setTimerSeconds] = useState(1800); // 30 min countdown
-  const timerRef = useRef<ReturnType<typeof setInterval>>();
+  const timerRef = useRef<ReturnType<typeof setInterval>>(undefined);
 
   // Execution state
   const [running, setRunning] = useState(false);
