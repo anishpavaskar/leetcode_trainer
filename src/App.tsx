@@ -27,6 +27,7 @@ import SessionLog from './components/SessionLog';
 import SettingsModal from './components/SettingsModal';
 import Library from './components/Library';
 import LibrarySolve from './components/LibrarySolve';
+import SessionSetup from './components/SessionSetup';
 import type { LibraryProblem } from './data/libraryProblems';
 
 function generateId(): string {
@@ -128,29 +129,6 @@ export default function App() {
     resetProblemState();
     setPhase('CLASSIFY');
   };
-
-  // Actually begin solving after user picks a target
-  const handleBeginSession = useCallback((target: number) => {
-    setSessionTarget(target);
-    setSessionMode('normal');
-    const newSession: Session = {
-      sessionId: generateId(),
-      date: new Date().toISOString().split('T')[0],
-      problems: [],
-    };
-    setSession(newSession);
-    setProblemIndex(0);
-
-    const recentSessions = getRecentSessions(2);
-    const historical = getAllAttempts();
-    const comfortRange = eloSystem.getRecommendedRange().comfortable;
-    const problem = selectNextProblem(problems, [], recentSessions, historical, { min: comfortRange.min, max: comfortRange.max });
-    setCurrentProblem(problem);
-    setProblemIndex(1);
-    resetProblemState();
-    setProblemQueue([]);
-    setPhase('CLASSIFY');
-  }, []);
 
   // Drill weaknesses — auto-select weak-pattern problems
   const handleDrillWeaknesses = useCallback(() => {
@@ -540,7 +518,12 @@ export default function App() {
           />
         )}
         {phase === 'SESSION_START' && (
-          <SessionStartPrompt onSelect={handleBeginSession} onCancel={() => setPhase('DASHBOARD')} />
+          <SessionSetup
+            problems={problems}
+            eloSystem={eloSystem}
+            onStart={(queue, mode) => startSessionWith(queue, mode)}
+            onCancel={() => setPhase('DASHBOARD')}
+          />
         )}
         {phase === 'RETRY_PICKER' && (
           <RetryPicker
@@ -662,63 +645,3 @@ function triggerProfileGeneration(
     });
 }
 
-function SessionStartPrompt({ onSelect, onCancel }: { onSelect: (n: number) => void; onCancel: () => void }) {
-  const [custom, setCustom] = useState('');
-  const [showCustom, setShowCustom] = useState(false);
-
-  return (
-    <div className="h-full flex items-center justify-center animate-fade-in">
-      <div className="text-center max-w-sm">
-        <h2 className="text-2xl font-semibold tracking-tight text-text-primary mb-2">How many problems?</h2>
-        <p className="text-sm text-text-secondary mb-8">Choose your session length</p>
-        <div className="flex gap-3 justify-center mb-6">
-          {[3, 5, 10].map(n => (
-            <button
-              key={n}
-              onClick={() => onSelect(n)}
-              className="w-16 h-16 rounded-lg border border-white/10 text-text-primary font-semibold text-xl cursor-pointer transition-all duration-150 hover:border-accent hover:text-accent hover:bg-accent/5"
-            >
-              {n}
-            </button>
-          ))}
-          <button
-            onClick={() => setShowCustom(true)}
-            className="w-16 h-16 rounded-lg border border-white/10 text-text-muted text-sm cursor-pointer transition-all duration-150 hover:border-accent hover:text-accent hover:bg-accent/5"
-          >
-            Custom
-          </button>
-        </div>
-        {showCustom && (
-          <div className="flex gap-2 justify-center mb-6">
-            <input
-              type="number"
-              min={1}
-              max={50}
-              value={custom}
-              onChange={e => setCustom(e.target.value)}
-              onKeyDown={e => {
-                if (e.key === 'Enter' && Number(custom) > 0) onSelect(Number(custom));
-              }}
-              placeholder="e.g. 7"
-              className="w-20 px-3 py-2.5 rounded-md bg-white/[0.03] border border-white/10 text-text-primary font-mono text-sm text-center focus:border-accent focus:outline-none transition-colors duration-150"
-              autoFocus
-            />
-            <button
-              onClick={() => { if (Number(custom) > 0) onSelect(Number(custom)); }}
-              disabled={!custom || Number(custom) <= 0}
-              className="rounded-md bg-accent text-white font-medium text-sm px-5 py-2.5 cursor-pointer transition-all duration-150 hover:brightness-110 disabled:opacity-30 disabled:cursor-not-allowed"
-            >
-              Go
-            </button>
-          </div>
-        )}
-        <button
-          onClick={onCancel}
-          className="text-sm text-text-muted hover:text-text-secondary cursor-pointer transition-colors duration-150"
-        >
-          Cancel
-        </button>
-      </div>
-    </div>
-  );
-}
