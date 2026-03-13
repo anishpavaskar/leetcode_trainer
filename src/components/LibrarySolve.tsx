@@ -6,8 +6,8 @@ import CodeEditor from './CodeEditor';
 import TutorPanel from './TutorPanel';
 import { executeCode, buildGodboltUrl } from '../lib/judge0';
 import type { ExecutionResult } from '../lib/judge0';
-import { getStarterCode } from '../lib/starterCode';
-import { getProblemDescription } from '../lib/problemDescription';
+import { useProblemStarterCode } from '../hooks/useProblemStarterCode';
+import { useProblemDescription } from '../hooks/useProblemDescription';
 
 interface LibrarySolveProps {
   problem: LibraryProblem;
@@ -88,41 +88,25 @@ function useColumnResize(
 }
 
 export default function LibrarySolve({ problem, onBack }: LibrarySolveProps) {
+  const problemInput = { id: problem.id, title: problem.title, difficulty: problem.difficulty, topicTags: problem.tags.join(', ') };
+  const { code: starterCode, loading: starterLoading } = useProblemStarterCode(problemInput);
+  const { description, loading: descLoading } = useProblemDescription(problemInput);
+
+  const [code, setCode] = useState(starterCode);
   const userHasTyped = useRef(false);
-  const [starterLoaded, setStarterLoaded] = useState(false);
-  const [code, setCode] = useState(() =>
-    getStarterCode(
-      { id: problem.id, title: problem.title, difficulty: problem.difficulty, tags: problem.tags.join(', ') },
-      (upgraded) => {
-        if (!userHasTyped.current) {
-          setCode(upgraded);
-          setStarterLoaded(true);
-        }
-      },
-    )
-  );
-  // Problem description (fetched from API for non-curated problems)
-  const [description, setDescription] = useState<string | null>(() =>
-    getProblemDescription(
-      { id: problem.id, title: problem.title, difficulty: problem.difficulty, tags: problem.tags.join(', ') },
-      (desc) => setDescription(desc),
-    )
-  );
-  const [descLoading] = useState(() => description === null);
+
+  // Update code when starter code loads async (only if user hasn't edited)
+  useEffect(() => {
+    if (!userHasTyped.current && starterCode !== code) {
+      setCode(starterCode);
+    }
+  }, [starterCode]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const [notes, setNotes] = useState('');
   const [centerTab, setCenterTab] = useState<'code' | 'scratch'>('code');
   const [tutorMessages, setTutorMessages] = useState<TutorMessage[]>([]);
   const [showTutor, setShowTutor] = useState(true);
   const [isNarrow, setIsNarrow] = useState(false);
-
-  // Auto-dismiss starter loaded toast
-  useEffect(() => {
-    if (starterLoaded) {
-      const t = setTimeout(() => setStarterLoaded(false), 2000);
-      return () => clearTimeout(t);
-    }
-  }, [starterLoaded]);
 
   // Execution state
   const [running, setRunning] = useState(false);
@@ -258,10 +242,10 @@ export default function LibrarySolve({ problem, onBack }: LibrarySolveProps) {
 
   return (
     <div className="h-full flex flex-col animate-fade-in">
-      {/* Starter code loaded toast */}
-      {starterLoaded && (
+      {/* Starter code loading toast */}
+      {starterLoading && (
         <div className="fixed top-14 left-1/2 -translate-x-1/2 bg-accent/10 border border-accent/30 text-accent text-xs px-4 py-1.5 rounded-md z-50 animate-fade-in">
-          Loaded starter code
+          Loading starter code...
         </div>
       )}
 
@@ -354,16 +338,16 @@ export default function LibrarySolve({ problem, onBack }: LibrarySolveProps) {
                   </div>
 
                   {/* Problem description */}
-                  {description ? (
-                    <div className="bg-surface rounded-lg p-4">
-                      <DescriptionRenderer text={description} />
-                    </div>
-                  ) : descLoading ? (
+                  {descLoading ? (
                     <div className="bg-surface rounded-lg p-4">
                       <div className="flex items-center gap-2 text-xs text-text-muted animate-pulse">
                         <span className="w-3 h-3 border-2 border-accent/30 border-t-accent rounded-full animate-spin" />
                         Loading description...
                       </div>
+                    </div>
+                  ) : description ? (
+                    <div className="bg-surface rounded-lg p-4">
+                      <DescriptionRenderer text={description} />
                     </div>
                   ) : null}
 

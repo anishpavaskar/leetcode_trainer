@@ -3,6 +3,8 @@ import type { Problem, PatternType } from '../types';
 import PatternSelector from './PatternSelector';
 import ProblemDescription from './ProblemDescription';
 import { useDraggable } from '../hooks/useDraggable';
+import { useProblemDescription } from '../hooks/useProblemDescription';
+import { prefetchStarterCode } from '../hooks/useProblemStarterCode';
 
 interface ClassifyPhaseProps {
   problem: Problem;
@@ -21,6 +23,11 @@ interface ClassifyPhaseProps {
 const COMPLEXITIES = ['O(1)', 'O(log n)', 'O(n)', 'O(n log n)', 'O(n²)', 'O(n³)', 'O(2^n)', 'O(n!)'];
 
 export default function ClassifyPhase({ problem, scratchNotes, onNotesChange, onSubmit, retryInfo }: ClassifyPhaseProps) {
+  // Pre-fetch description and starter code so they're cached by SolvePhase
+  const problemInput = { id: problem.lcNumber, title: problem.title, difficulty: problem.difficulty, topicTags: problem.pattern };
+  useProblemDescription(problemInput);
+  useEffect(() => { prefetchStarterCode(problemInput); }, [problem.lcNumber]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const [selectedPattern, setSelectedPattern] = useState<PatternType | null>(null);
   const [approach, setApproach] = useState('');
   const [timeComplexity, setTimeComplexity] = useState('O(n)');

@@ -6,6 +6,7 @@ import ProblemDescription from './ProblemDescription';
 import TutorPanel from './TutorPanel';
 import { executeCode, buildGodboltUrl } from '../lib/judge0';
 import type { ExecutionResult } from '../lib/judge0';
+import { useProblemStarterCode } from '../hooks/useProblemStarterCode';
 
 interface SolvePhaseProps {
   problem: Problem;
@@ -20,14 +21,6 @@ interface SolvePhaseProps {
   timerDuration?: number;
   initialNotes?: string;
 }
-
-const FALLBACK_CODE = `#include <bits/stdc++.h>
-using namespace std;
-
-class Solution {
-public:
-
-};`;
 
 const MIN_COL_PX = 180;
 const OUTPUT_MIN = 100;
@@ -106,7 +99,14 @@ function useColumnResize(
 }
 
 export default function SolvePhase({ problem, onComplete, timerDuration = 1800, initialNotes = '' }: SolvePhaseProps) {
-  const [code, setCode] = useState(problem.starterCode || FALLBACK_CODE);
+  const { code: starterCode } = useProblemStarterCode({
+    id: problem.lcNumber,
+    title: problem.title,
+    difficulty: problem.difficulty,
+    topicTags: problem.pattern,
+    starterCode: problem.starterCode,
+  });
+  const [code, setCode] = useState(starterCode);
   const [notes, setNotes] = useState(initialNotes);
   const [elapsed, setElapsed] = useState(0);
   const [centerTab, setCenterTab] = useState<'code' | 'scratch'>('code');
