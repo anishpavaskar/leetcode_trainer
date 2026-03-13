@@ -101,11 +101,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
     // 4. Save to Supabase (fire-and-forget)
     if (supabase) {
-      supabase
-        .from('starter_codes')
-        .upsert({ problem_id: id, code }, { onConflict: 'problem_id' })
-        .then(() => {})
-        .catch(() => {});
+      Promise.resolve(
+        supabase.from('starter_codes').upsert({ problem_id: id, code }, { onConflict: 'problem_id' })
+      ).catch(() => {});
     }
 
     return res.status(200).json({ code, cached: false });
