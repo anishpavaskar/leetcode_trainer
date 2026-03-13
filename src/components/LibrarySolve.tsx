@@ -6,21 +6,12 @@ import TutorPanel from './TutorPanel';
 import { useDraggable } from '../hooks/useDraggable';
 import { executeCode, buildGodboltUrl } from '../lib/judge0';
 import type { ExecutionResult } from '../lib/judge0';
+import { getStarterCode } from '../lib/starterCode';
 
 interface LibrarySolveProps {
   problem: LibraryProblem;
-  isCurated: boolean;
   onBack: () => void;
-  onStartSession: () => void;
 }
-
-const FALLBACK_CODE = `#include <bits/stdc++.h>
-using namespace std;
-
-class Solution {
-public:
-
-};`;
 
 const MIN_PANEL_WIDTH = 120;
 
@@ -40,9 +31,30 @@ function useRelativeTime(timestamp: number | null) {
   return `${minutes}m ago`;
 }
 
-export default function LibrarySolve({ problem, isCurated, onBack, onStartSession }: LibrarySolveProps) {
-  const [code, setCode] = useState(FALLBACK_CODE);
+export default function LibrarySolve({ problem, onBack }: LibrarySolveProps) {
+  const userHasTyped = useRef(false);
+  const [starterLoaded, setStarterLoaded] = useState(false);
+  const [code, setCode] = useState(() =>
+    getStarterCode(
+      { id: problem.id, title: problem.title, difficulty: problem.difficulty, tags: problem.tags.join(', ') },
+      (upgraded) => {
+        // Only replace if user hasn't started typing
+        if (!userHasTyped.current) {
+          setCode(upgraded);
+          setStarterLoaded(true);
+        }
+      },
+    )
+  );
   const [notes, setNotes] = useState('');
+
+  // Auto-dismiss starter loaded toast
+  useEffect(() => {
+    if (starterLoaded) {
+      const t = setTimeout(() => setStarterLoaded(false), 2000);
+      return () => clearTimeout(t);
+    }
+  }, [starterLoaded]);
   const [editorPercent, setEditorPercent] = useState(60);
   const [showTutor, setShowTutor] = useState(false);
   const [tutorMessages, setTutorMessages] = useState<TutorMessage[]>([]);
@@ -118,6 +130,7 @@ export default function LibrarySolve({ problem, isCurated, onBack, onStartSessio
   };
 
   const handleCodeChange = useCallback((newCode: string) => {
+    userHasTyped.current = true;
     setCode(newCode);
     if (codeAtLastRun.current !== null && newCode !== codeAtLastRun.current) {
       setCodeChangedSinceRun(true);
@@ -197,6 +210,12 @@ export default function LibrarySolve({ problem, isCurated, onBack, onStartSessio
 
   return (
     <div className="h-full flex flex-col animate-fade-in">
+      {/* Starter code loaded toast */}
+      {starterLoaded && (
+        <div className="fixed top-14 left-1/2 -translate-x-1/2 bg-accent/10 border border-accent/30 text-accent text-xs px-4 py-1.5 rounded-md z-50 animate-fade-in">
+          Loaded starter code
+        </div>
+      )}
       {/* Top bar */}
       <div className="flex items-center justify-between px-5 py-2.5 border-b border-border bg-bg shrink-0">
         <div className="flex items-center gap-3">
@@ -225,7 +244,7 @@ export default function LibrarySolve({ problem, isCurated, onBack, onStartSessio
             <span className={`text-[10px] font-medium rounded-full px-2 py-0.5 ${
               problem.elo < 1400 ? 'text-success bg-success/10' : problem.elo < 1700 ? 'text-accent bg-accent/10' : problem.elo < 2000 ? 'text-warning bg-warning/10' : 'text-failure bg-failure/10'
             }`}>
-              Elo {Math.round(problem.elo)}
+              ~{Math.round(problem.elo)} Elo
             </span>
           )}
         </div>
@@ -255,19 +274,6 @@ export default function LibrarySolve({ problem, isCurated, onBack, onStartSessio
         </div>
       </div>
 
-      {/* Curated banner */}
-      {isCurated && (
-        <div className="px-5 py-2 bg-accent/5 border-b border-accent/20 flex items-center justify-between shrink-0">
-          <span className="text-xs text-accent">This problem is in the diagnostic bank. Start a session for AI analysis.</span>
-          <button
-            onClick={onStartSession}
-            className="text-xs font-medium text-accent hover:underline cursor-pointer"
-          >
-            Start Session &rarr;
-          </button>
-        </div>
-      )}
-
       {/* Main content */}
       <div className="flex-1 flex min-h-0">
         <div className={`flex flex-col min-h-0 ${showTutor ? 'flex-1' : 'w-full'}`} ref={verticalContainerRef}>
@@ -293,7 +299,7 @@ export default function LibrarySolve({ problem, isCurated, onBack, onStartSessio
               </p>
               <p className="text-[11px] text-text-muted">
                 Acceptance: {problem.acceptanceRate.toFixed(1)}%
-                {problem.elo > 0 && ` \u00B7 Elo: ${Math.round(problem.elo)}`}
+                {problem.elo > 0 && ` \u00B7 ~${Math.round(problem.elo)} Elo`}
               </p>
             </div>
           </div>

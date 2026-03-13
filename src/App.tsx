@@ -51,7 +51,7 @@ export default function App() {
   const [retryInfo, setRetryInfo] = useState<{ date: string; failureMode: string } | null>(null);
 
   // Library state
-  const [libraryProblem, setLibraryProblem] = useState<{ problem: LibraryProblem; isCurated: boolean } | null>(null);
+  const [libraryProblem, setLibraryProblem] = useState<LibraryProblem | null>(null);
 
   // Advanced Elo system — persisted to localStorage
   const [eloSystem] = useState<EloRatingSystem>(() => loadEloSystem(problems));
@@ -525,8 +525,8 @@ export default function App() {
         )}
         {phase === 'LIBRARY' && (
           <Library
-            onSolve={(problem, isCurated) => {
-              setLibraryProblem({ problem, isCurated });
+            onSolve={(problem) => {
+              setLibraryProblem(problem);
               setPhase('LIBRARY_SOLVE');
             }}
             onBack={() => setPhase('DASHBOARD')}
@@ -535,10 +535,8 @@ export default function App() {
         )}
         {phase === 'LIBRARY_SOLVE' && libraryProblem && (
           <LibrarySolve
-            problem={libraryProblem.problem}
-            isCurated={libraryProblem.isCurated}
+            problem={libraryProblem}
             onBack={() => setPhase('LIBRARY')}
-            onStartSession={handleStartSession}
           />
         )}
         {phase === 'SESSION_START' && (
