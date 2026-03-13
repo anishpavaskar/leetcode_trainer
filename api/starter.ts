@@ -13,14 +13,14 @@ function getSupabase() {
 const PROMPT_TEMPLATE = (title: string, id: number, difficulty: string, tags: string) =>
   `Generate C++ starter code for LeetCode problem: ${title} (#${id}).
 Difficulty: ${difficulty}. Tags: ${tags}.
-Include:
-- #include <bits/stdc++.h>
-- using namespace std;
-- class Solution with the correct function signature and parameter types matching LeetCode exactly
-- // Your code here placeholder inside the method
-- main() with 2 example test cases that print results
-- For tree problems: define TreeNode struct
-- For linked list problems: define ListNode struct
+
+IMPORTANT: Do NOT solve the problem. Only provide:
+1. #include <bits/stdc++.h> and using namespace std;
+2. For tree problems: define struct TreeNode with val, left, right. For linked list: define struct ListNode with val, next.
+3. class Solution with the EXACT function signature matching LeetCode, but the body must contain ONLY a comment "// Your code here" and a default return statement if needed. Do NOT write any solution logic.
+4. A main() function with 2-3 test cases that construct inputs, call the solution method, and print results with // Expected: comments.
+
+The function body must be EMPTY — no solution logic whatsoever.
 Return ONLY the code. No explanation, no markdown fences.`;
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {

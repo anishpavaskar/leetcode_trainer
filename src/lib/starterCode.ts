@@ -37,20 +37,27 @@ export function getStarterCode(
   problem: ProblemMeta,
   onUpgrade?: (code: string) => void,
 ): string {
-  // 1. Hardcoded curated starter code
+  const localKey = `${LOCAL_PREFIX}${problem.id}`;
   const curatedKey = `lc-${problem.id}`;
-  if (starterCodes[curatedKey]) {
-    return starterCodes[curatedKey];
+  const curated = starterCodes[curatedKey] ?? null;
+  const isBareTemplate = curated?.includes('// Add test cases here');
+
+  // 1. Fully curated starter code (has real test cases)
+  if (curated && !isBareTemplate) {
+    console.log('[starterCode] Using curated code for', curatedKey);
+    return curated;
   }
 
-  // 2. localStorage cache
-  const localKey = `${LOCAL_PREFIX}${problem.id}`;
+  // 2. localStorage cache (from a previous API fetch)
   const cached = localStorage.getItem(localKey);
   if (cached) {
+    console.log('[starterCode] Using localStorage cache for', problem.id);
     return cached;
   }
 
-  // 3. Fetch from API in background
+  // 3. Fetch from API in background — upgrade bare templates or generate from scratch
+  const immediate = curated ?? BASIC_TEMPLATE;
+  console.log('[starterCode] Will fetch from API for', problem.id, '| bare:', isBareTemplate, '| onUpgrade:', !!onUpgrade);
   if (onUpgrade) {
     fetchStarterCode(problem)
       .then(code => {
@@ -60,16 +67,17 @@ export function getStarterCode(
         }
       })
       .catch(() => {
-        // Silently fail — user still has the basic template
+        // Silently fail — user still has the immediate template
       });
   }
 
-  // 4. Return basic template immediately
-  return BASIC_TEMPLATE;
+  // 4. Return best available code immediately
+  return immediate;
 }
 
 async function fetchStarterCode(problem: ProblemMeta): Promise<string | null> {
   try {
+    console.log('[starterCode] Fetching from /api/starter for problem', problem.id, problem.title);
     const res = await fetch('/api/starter', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -81,11 +89,17 @@ async function fetchStarterCode(problem: ProblemMeta): Promise<string | null> {
       }),
     });
 
-    if (!res.ok) return null;
+    if (!res.ok) {
+      const text = await res.text();
+      console.warn('[starterCode] API returned', res.status, text);
+      return null;
+    }
 
     const data = await res.json();
+    console.log('[starterCode] Got response, cached:', data.cached, 'code length:', data.code?.length);
     return data.code || null;
-  } catch {
+  } catch (err) {
+    console.error('[starterCode] Fetch failed:', err);
     return null;
   }
 }
