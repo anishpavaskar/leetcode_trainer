@@ -7,6 +7,7 @@ import TutorPanel from './TutorPanel';
 import { executeCode, buildGodboltUrl } from '../lib/judge0';
 import type { ExecutionResult } from '../lib/judge0';
 import { useProblemStarterCode } from '../hooks/useProblemStarterCode';
+import { useProblemDescription } from '../hooks/useProblemDescription';
 
 interface SolvePhaseProps {
   problem: Problem;
@@ -105,6 +106,13 @@ export default function SolvePhase({ problem, onComplete, timerDuration = 1800, 
     difficulty: problem.difficulty,
     topicTags: problem.pattern,
     starterCode: problem.starterCode,
+  });
+  const { description, loading: descLoading } = useProblemDescription({
+    id: problem.lcNumber,
+    title: problem.title,
+    difficulty: problem.difficulty,
+    topicTags: problem.pattern,
+    description: problem.description,
   });
   const [code, setCode] = useState(starterCode);
   const [notes, setNotes] = useState(initialNotes);
@@ -415,7 +423,7 @@ export default function SolvePhase({ problem, onComplete, timerDuration = 1800, 
           {effectiveCols[0] > 0 && (
             <>
               <div style={{ width: `${effectiveCols[0]}%` }} className="min-w-0 min-h-0 overflow-y-auto px-4 py-3 bg-bg">
-                <ProblemDescription problem={problem} maxHeight="" />
+                <ProblemDescription problem={problem} maxHeight="" description={description} loading={descLoading} />
               </div>
               {/* Left divider */}
               <div

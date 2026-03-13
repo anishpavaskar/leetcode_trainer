@@ -4,10 +4,14 @@ import type { Problem } from '../types';
 interface ProblemDescriptionProps {
   problem: Problem;
   maxHeight?: string;
+  /** Override description text (e.g. from useProblemDescription hook). Falls back to problem.description. */
+  description?: string;
+  loading?: boolean;
 }
 
-export default function ProblemDescription({ problem, maxHeight = 'max-h-80' }: ProblemDescriptionProps) {
+export default function ProblemDescription({ problem, maxHeight = 'max-h-80', description, loading }: ProblemDescriptionProps) {
   const [expanded, setExpanded] = useState(true);
+  const text = description ?? problem.description;
 
   const renderDescription = (text: string) => {
     const lines = text.split('\n');
@@ -89,7 +93,16 @@ export default function ProblemDescription({ problem, maxHeight = 'max-h-80' }: 
       </button>
       {expanded && (
         <div className={`bg-surface rounded-lg p-5 ${maxHeight} overflow-y-auto`}>
-          {renderDescription(problem.description)}
+          {loading ? (
+            <div className="flex items-center gap-2 text-xs text-text-muted animate-pulse">
+              <span className="w-3 h-3 border-2 border-accent/30 border-t-accent rounded-full animate-spin" />
+              Loading description...
+            </div>
+          ) : text ? (
+            renderDescription(text)
+          ) : (
+            <p className="text-sm text-text-muted">No description available.</p>
+          )}
         </div>
       )}
     </div>

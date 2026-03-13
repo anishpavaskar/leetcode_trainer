@@ -205,7 +205,7 @@ function scoreAttempt(problem: InternalAttempt, difficulty: Difficulty): number 
   // Time modifier (only for solves)
   const expectedTime = CONFIG.EXPECTED_TIME[difficulty] || 30;
   if (typeof timeSpent === 'number' && timeSpent > 0 && result === 'solved') {
-    const ratio = timeSpent / expectedTime;
+    const ratio = (timeSpent / 60) / expectedTime;
     if (ratio < CONFIG.FAST_THRESHOLD)      score += CONFIG.FAST_BONUS;
     else if (ratio > CONFIG.SLOW_THRESHOLD) score += CONFIG.SLOW_PENALTY;
   }

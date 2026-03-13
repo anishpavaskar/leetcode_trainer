@@ -428,43 +428,47 @@ export default function App() {
   return (
     <div className="h-screen flex flex-col bg-bg">
       {/* Header */}
-      <header className="flex items-center justify-between px-5 h-12 border-b border-border bg-surface shrink-0">
-        <div className="flex items-center gap-4">
-          <button onClick={() => { if (!inSession) setPhase('DASHBOARD'); }} className="text-[16px] font-semibold tracking-[0.05em] text-accent cursor-pointer hover:brightness-110 transition-all duration-150">RECURSE</button>
-          {!inSession && (
-            <div className="flex items-center gap-1 bg-white/[0.03] rounded-md p-0.5">
-              <button
-                onClick={() => setPhase('DASHBOARD')}
-                className={`text-[11px] font-medium px-3 py-1 rounded cursor-pointer transition-all duration-150 ${
-                  phase !== 'LIBRARY' && phase !== 'LIBRARY_SOLVE' ? 'bg-white/[0.06] text-text-primary' : 'text-text-muted hover:text-text-secondary'
-                }`}
-              >
-                Train
-              </button>
-              <button
-                onClick={() => setPhase('LIBRARY')}
-                className={`text-[11px] font-medium px-3 py-1 rounded cursor-pointer transition-all duration-150 ${
-                  phase === 'LIBRARY' || phase === 'LIBRARY_SOLVE' ? 'bg-white/[0.06] text-text-primary' : 'text-text-muted hover:text-text-secondary'
-                }`}
-              >
-                Library
-              </button>
-            </div>
-          )}
-          {inSession && session && (
-            <span className="text-xs text-text-muted">
-              {session.date}
-            </span>
-          )}
-        </div>
+      <header className="flex items-center justify-between px-5 h-12 border-b border-border shrink-0">
+        {/* Left: Logo */}
+        <button onClick={() => { if (!inSession) setPhase('DASHBOARD'); }} className="text-[16px] font-semibold tracking-[0.05em] text-accent cursor-pointer hover:brightness-110 transition-all duration-150">RECURSE</button>
+
+        {/* Center: Navigation tabs (only when not in session) */}
+        {!inSession ? (
+          <nav className="flex items-center gap-8">
+            {([
+              ['DASHBOARD', 'Profile'],
+              ['SESSION_START', 'Train'],
+              ['LIBRARY', 'Library'],
+            ] as const).map(([target, label]) => {
+              const isActive =
+                target === 'DASHBOARD' ? phase === 'DASHBOARD' :
+                target === 'SESSION_START' ? phase === 'SESSION_START' || phase === 'RETRY_PICKER' :
+                phase === 'LIBRARY' || phase === 'LIBRARY_SOLVE';
+              return (
+                <button
+                  key={target}
+                  onClick={() => setPhase(target === 'SESSION_START' ? 'SESSION_START' : target as AppPhase)}
+                  className={`relative text-[14px] font-medium cursor-pointer transition-colors duration-150 pb-0.5 ${
+                    isActive ? 'text-accent' : 'text-text-secondary hover:text-text-primary'
+                  }`}
+                >
+                  {label}
+                  {isActive && <span className="absolute bottom-[-14px] left-0 right-0 h-[2px] bg-accent rounded-full" />}
+                </button>
+              );
+            })}
+          </nav>
+        ) : (
+          <div className="flex items-center gap-3 text-xs text-text-secondary">
+            {session && <span className="text-text-muted">{session.date}</span>}
+            {sessionMode === 'drill' && <span className="text-[11px] font-medium bg-warning/10 text-warning rounded-full px-2.5 py-0.5">DRILL</span>}
+            {sessionMode === 'retry' && <span className="text-[11px] font-medium bg-failure/10 text-failure rounded-full px-2.5 py-0.5">RETRY</span>}
+            {session && <span>Problem {problemIndex}{sessionTarget ? ` / ${sessionTarget}` : ''}</span>}
+          </div>
+        )}
+
+        {/* Right: Session controls + Settings */}
         <div className="flex items-center gap-3">
-          {inSession && session && (
-            <div className="flex items-center gap-2 text-xs text-text-secondary">
-              {sessionMode === 'drill' && <span className="text-[11px] font-medium bg-warning/10 text-warning rounded-full px-2.5 py-0.5">DRILL</span>}
-              {sessionMode === 'retry' && <span className="text-[11px] font-medium bg-failure/10 text-failure rounded-full px-2.5 py-0.5">RETRY</span>}
-              <span>Problem {problemIndex}{sessionTarget ? ` / ${sessionTarget}` : ''}</span>
-            </div>
-          )}
           {inSession && (
             <button
               onClick={handleEndSession}

@@ -23,9 +23,9 @@ interface ClassifyPhaseProps {
 const COMPLEXITIES = ['O(1)', 'O(log n)', 'O(n)', 'O(n log n)', 'O(n²)', 'O(n³)', 'O(2^n)', 'O(n!)'];
 
 export default function ClassifyPhase({ problem, scratchNotes, onNotesChange, onSubmit, retryInfo }: ClassifyPhaseProps) {
-  // Pre-fetch description and starter code so they're cached by SolvePhase
-  const problemInput = { id: problem.lcNumber, title: problem.title, difficulty: problem.difficulty, topicTags: problem.pattern };
-  useProblemDescription(problemInput);
+  // Fetch description and pre-fetch starter code so they're cached by SolvePhase
+  const problemInput = { id: problem.lcNumber, title: problem.title, difficulty: problem.difficulty, topicTags: problem.pattern, description: problem.description };
+  const { description, loading: descLoading } = useProblemDescription(problemInput);
   useEffect(() => { prefetchStarterCode(problemInput); }, [problem.lcNumber]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const [selectedPattern, setSelectedPattern] = useState<PatternType | null>(null);
@@ -101,7 +101,7 @@ export default function ClassifyPhase({ problem, scratchNotes, onNotesChange, on
             </span>
           </div>
         </div>
-        <ProblemDescription problem={problem} />
+        <ProblemDescription problem={problem} description={description} loading={descLoading} />
       </div>
 
       {/* Draggable divider */}
