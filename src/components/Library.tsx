@@ -2,7 +2,6 @@ import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { loadLibraryProblems } from '../data/libraryProblems';
 import type { LibraryProblem } from '../data/libraryProblems';
 import { getSessions } from '../lib/storage';
-import { problems as curatedProblems } from '../data/problems';
 
 const PAGE_SIZE = 50;
 const DIFFICULTIES = ['Easy', 'Medium', 'Hard'] as const;
@@ -16,7 +15,7 @@ const QUICK_TAGS = [
 ];
 
 interface LibraryProps {
-  onSolve: (problem: LibraryProblem, isCurated: boolean) => void;
+  onSolve: (problem: LibraryProblem) => void;
   onBack: () => void;
   onStartSession: () => void;
 }
@@ -55,11 +54,6 @@ export default function Library({ onSolve, onBack }: LibraryProps) {
       }
     }
     return ids;
-  }, []);
-
-  // Curated problem LC numbers
-  const curatedIds = useMemo(() => {
-    return new Set(curatedProblems.map(p => p.lcNumber));
   }, []);
 
   // Load CSV
@@ -266,7 +260,6 @@ export default function Library({ onSolve, onBack }: LibraryProps) {
           </thead>
           <tbody>
             {pageProblems.map(p => {
-              const isCurated = curatedIds.has(p.id);
               const isSolved = solvedIds.has(p.id);
               return (
                 <tr
@@ -276,16 +269,11 @@ export default function Library({ onSolve, onBack }: LibraryProps) {
                   <td className="py-2 px-5 text-text-muted tabular-nums">{p.id}</td>
                   <td className="py-2 px-2">
                     <button
-                      onClick={() => onSolve(p, isCurated)}
+                      onClick={() => onSolve(p)}
                       className="text-text-primary hover:text-accent cursor-pointer transition-colors duration-150 text-left"
                     >
                       {p.title}
                     </button>
-                    {isCurated && (
-                      <span className="ml-2 text-[9px] font-medium bg-accent/10 text-accent rounded px-1.5 py-0.5 uppercase">
-                        curated
-                      </span>
-                    )}
                   </td>
                   <td className="py-2 px-2">
                     <span className={`text-[11px] font-medium ${
@@ -299,7 +287,7 @@ export default function Library({ onSolve, onBack }: LibraryProps) {
                     <span className={`text-[11px] font-medium tabular-nums ${
                       p.elo < 1400 ? 'text-success' : p.elo < 1700 ? 'text-accent' : p.elo < 2000 ? 'text-warning' : 'text-failure'
                     }`}>
-                      {p.elo ? Math.round(p.elo) : '—'}
+                      {p.elo ? `~${Math.round(p.elo)}` : '—'}
                     </span>
                   </td>
                   <td className="py-2 px-2">
@@ -323,7 +311,7 @@ export default function Library({ onSolve, onBack }: LibraryProps) {
                       <span className="text-[10px] font-medium text-success">Solved</span>
                     ) : (
                       <button
-                        onClick={() => onSolve(p, isCurated)}
+                        onClick={() => onSolve(p)}
                         className="text-[10px] font-medium text-accent opacity-0 group-hover:opacity-100 cursor-pointer transition-opacity duration-150"
                       >
                         Solve &rarr;

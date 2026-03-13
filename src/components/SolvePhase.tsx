@@ -318,7 +318,7 @@ export default function SolvePhase({ problem, onComplete, timerDuration = 1800, 
           <span className="text-sm text-text-muted shrink-0">#{problem.lcNumber}</span>
           {problem.elo && (
             <span className={`text-[10px] font-medium rounded-full px-2 py-0.5 shrink-0 ${eloBadge}`}>
-              Elo {problem.elo}
+              ~{problem.elo} Elo
             </span>
           )}
         </div>

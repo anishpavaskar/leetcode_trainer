@@ -131,7 +131,7 @@ export default function DiagnosisPhase({
           <div className="flex items-center gap-4 text-xs text-text-muted">
             {problemElo && (
               <span>
-                This was a <span className={`font-medium ${problemElo < 1400 ? 'text-success' : problemElo < 1700 ? 'text-accent' : problemElo < 2000 ? 'text-warning' : 'text-failure'}`}>{problemElo}</span> rated problem
+                This was a <span className={`font-medium ${problemElo < 1400 ? 'text-success' : problemElo < 1700 ? 'text-accent' : problemElo < 2000 ? 'text-warning' : 'text-failure'}`}>~{problemElo}</span> rated problem
               </span>
             )}
             {ratingDelta != null && (
