@@ -299,8 +299,8 @@ export default function PracticeTab({ curatedProblems, onStartSession, onSolveSt
   return (
     <div className="h-full flex flex-col animate-fade-in">
       {/* Top bar: plan selector + view toggle + import */}
-      <div className="px-5 py-2.5 border-b border-border bg-surface shrink-0">
-        <div className="flex items-center gap-3">
+      <div className="px-6 py-3 border-b border-border bg-surface shrink-0">
+        <div className="flex items-center gap-4">
           {/* Plan selector */}
           {studyPlans.length > 0 && (
             <select
@@ -309,7 +309,7 @@ export default function PracticeTab({ curatedProblems, onStartSession, onSolveSt
                 setActivePlanId(e.target.value || null);
                 if (e.target.value) setViewMode('plan');
               }}
-              className="text-xs h-7 rounded-md bg-white/[0.03] border border-white/10 text-text-primary px-2 cursor-pointer focus:outline-none focus:border-accent"
+              className="text-xs h-9 rounded-md bg-white/[0.03] border border-white/10 text-text-primary px-3 cursor-pointer focus:outline-none focus:border-accent"
             >
               {studyPlans.map(p => {
                 const probs = getAllPlanProblems(p);
@@ -345,7 +345,7 @@ export default function PracticeTab({ curatedProblems, onStartSession, onSolveSt
 
           <button
             onClick={() => setShowImportModal(true)}
-            className="inline-flex items-center gap-1.5 rounded-md border border-accent/30 text-accent font-medium text-xs px-3 py-1.5 cursor-pointer transition-all duration-150 hover:bg-accent/5"
+            className="inline-flex items-center gap-1.5 rounded-md border border-accent/30 text-accent font-medium text-xs px-4 py-2 cursor-pointer transition-all duration-150 hover:bg-accent/5"
           >
             + Import Plan
           </button>
@@ -385,21 +385,21 @@ export default function PracticeTab({ curatedProblems, onStartSession, onSolveSt
         <>
           {/* Selected pills */}
           {selected.size > 0 && (
-            <div className="px-5 py-2.5 border-b border-border bg-surface shrink-0">
-              <div className="flex flex-wrap gap-1.5 items-center">
-                <span className="text-[10px] text-text-muted uppercase tracking-wider mr-1">Selected ({selected.size}):</span>
+            <div className="px-6 py-3 border-b border-border bg-surface shrink-0">
+              <div className="flex flex-wrap gap-2 items-center">
+                <span className="text-[11px] text-text-muted uppercase tracking-wider mr-1">Selected ({selected.size}):</span>
                 {Array.from(selected.entries()).map(([id, { title, lib }]) => (
                   <button
                     key={id}
                     onClick={() => toggleSelect(lib)}
-                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-accent/10 text-accent text-[11px] font-medium cursor-pointer hover:bg-accent/20 transition-colors"
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-accent/10 text-accent text-[11px] font-medium cursor-pointer hover:bg-accent/20 transition-colors"
                   >
                     {title} <span className="text-accent/60">&times;</span>
                   </button>
                 ))}
                 <button
                   onClick={handleStartSession}
-                  className="ml-3 rounded-md bg-accent text-white font-medium text-xs px-4 py-1.5 cursor-pointer transition-all duration-150 hover:brightness-110"
+                  className="ml-3 rounded-md bg-accent text-white font-medium text-xs px-5 py-2 cursor-pointer transition-all duration-150 hover:brightness-110"
                 >
                   Start Session with {selected.size} problem{selected.size !== 1 ? 's' : ''}
                 </button>
@@ -408,15 +408,15 @@ export default function PracticeTab({ curatedProblems, onStartSession, onSolveSt
           )}
 
           {/* Filters */}
-          <div className="px-5 py-3 border-b border-border bg-bg shrink-0">
+          <div className="px-6 py-4 border-b border-border bg-bg shrink-0">
             <input
               type="text"
               value={search}
               onChange={e => handleSearch(e.target.value)}
               placeholder="Search by name, number, or tag..."
-              className="w-full px-3 h-9 rounded-md bg-white/[0.03] border border-white/10 text-text-primary text-sm focus:border-accent focus:outline-none transition-colors duration-150 placeholder:text-text-muted mb-3"
+              className="w-full px-4 h-10 rounded-md bg-white/[0.03] border border-white/10 text-text-primary text-sm focus:border-accent focus:outline-none transition-colors duration-150 placeholder:text-text-muted mb-3"
             />
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2.5">
               {DIFFICULTIES.map(d => (
                 <button
                   key={d}
@@ -434,7 +434,7 @@ export default function PracticeTab({ curatedProblems, onStartSession, onSolveSt
               <select
                 value={selectedTag || ''}
                 onChange={e => { setSelectedTag(e.target.value || null); setPage(0); }}
-                className="text-[11px] h-7 rounded-md bg-white/[0.03] border border-white/10 text-text-secondary px-2 cursor-pointer focus:outline-none focus:border-accent"
+                className="text-[11px] h-9 rounded-md bg-white/[0.03] border border-white/10 text-text-secondary px-3 cursor-pointer focus:outline-none focus:border-accent"
               >
                 <option value="">All Tags</option>
                 {QUICK_TAGS.map(t => <option key={t} value={t}>{t}</option>)}
@@ -457,20 +457,20 @@ export default function PracticeTab({ curatedProblems, onStartSession, onSolveSt
             <table className="w-full text-sm">
               <thead className="sticky top-0 bg-surface z-10">
                 <tr className="text-[11px] text-text-muted uppercase tracking-wider">
-                  <th className="py-2 px-3 w-8 font-medium"></th>
-                  <th className="text-left py-2 px-3 font-medium w-16 cursor-pointer select-none" onClick={() => handleSort('id')}>
+                  <th className="py-3 px-3 w-8 font-medium"></th>
+                  <th className="text-left py-3 px-3 font-medium w-16 cursor-pointer select-none" onClick={() => handleSort('id')}>
                     #{sortIcon('id')}
                   </th>
-                  <th className="text-left py-2 px-2 font-medium">Title</th>
-                  <th className="text-left py-2 px-2 font-medium w-20">Diff</th>
-                  <th className="text-left py-2 px-2 font-medium w-24 cursor-pointer select-none" onClick={() => handleSort('acceptance')}>
+                  <th className="text-left py-3 px-3 font-medium">Title</th>
+                  <th className="text-left py-3 px-3 font-medium w-20">Diff</th>
+                  <th className="text-left py-3 px-3 font-medium w-24 cursor-pointer select-none" onClick={() => handleSort('acceptance')}>
                     Accept{sortIcon('acceptance')}
                   </th>
-                  <th className="text-left py-2 px-2 font-medium w-20 cursor-pointer select-none" onClick={() => handleSort('elo')}>
+                  <th className="text-left py-3 px-3 font-medium w-20 cursor-pointer select-none" onClick={() => handleSort('elo')}>
                     Elo{sortIcon('elo')}
                   </th>
-                  <th className="text-left py-2 px-2 font-medium w-48">Tags</th>
-                  <th className="text-right py-2 px-5 font-medium w-24">Status</th>
+                  <th className="text-left py-3 px-3 font-medium w-48">Tags</th>
+                  <th className="text-right py-3 px-5 font-medium w-24">Status</th>
                 </tr>
               </thead>
               <tbody>
@@ -482,7 +482,7 @@ export default function PracticeTab({ curatedProblems, onStartSession, onSolveSt
                       key={p.id}
                       className={`border-t border-white/[0.03] transition-colors duration-100 group ${isChecked ? 'bg-accent/5' : 'hover:bg-white/[0.02]'}`}
                     >
-                      <td className="py-2 px-3">
+                      <td className="py-3 px-3">
                         <div
                           onClick={(e) => { e.stopPropagation(); toggleSelect(p); }}
                           className={`w-4 h-4 rounded border flex items-center justify-center text-[10px] cursor-pointer transition-all ${
@@ -492,8 +492,8 @@ export default function PracticeTab({ curatedProblems, onStartSession, onSolveSt
                           {isChecked && '\u2713'}
                         </div>
                       </td>
-                      <td className="py-2 px-3 text-text-muted tabular-nums">{p.id}</td>
-                      <td className="py-2 px-2">
+                      <td className="py-3 px-3 text-text-muted tabular-nums">{p.id}</td>
+                      <td className="py-3 px-3">
                         <button
                           onClick={() => onSolveStandalone(p)}
                           className="text-text-primary hover:text-accent cursor-pointer transition-colors duration-150 text-left"
@@ -501,28 +501,28 @@ export default function PracticeTab({ curatedProblems, onStartSession, onSolveSt
                           {p.title}
                         </button>
                       </td>
-                      <td className="py-2 px-2">
+                      <td className="py-3 px-3">
                         <span className={`text-[11px] font-medium ${
                           p.difficulty === 'Easy' ? 'text-success' : p.difficulty === 'Medium' ? 'text-warning' : 'text-failure'
                         }`}>
                           {p.difficulty}
                         </span>
                       </td>
-                      <td className="py-2 px-2 text-text-secondary tabular-nums">{p.acceptanceRate.toFixed(1)}%</td>
-                      <td className="py-2 px-2">
+                      <td className="py-3 px-3 text-text-secondary tabular-nums">{p.acceptanceRate.toFixed(1)}%</td>
+                      <td className="py-3 px-3">
                         <span className={`text-[11px] font-medium tabular-nums ${
                           p.elo < 1400 ? 'text-success' : p.elo < 1700 ? 'text-accent' : p.elo < 2000 ? 'text-warning' : 'text-failure'
                         }`}>
                           {p.elo ? `~${Math.round(p.elo)}` : '\u2014'}
                         </span>
                       </td>
-                      <td className="py-2 px-2">
+                      <td className="py-3 px-3">
                         <div className="flex flex-wrap gap-1">
                           {p.tags.slice(0, 3).map(t => (
                             <span
                               key={t}
                               onClick={() => { setSelectedTag(t); setPage(0); }}
-                              className="text-[10px] text-text-muted bg-white/[0.04] rounded px-1.5 py-0.5 cursor-pointer hover:text-text-secondary hover:bg-white/[0.06] transition-colors duration-150"
+                              className="text-[10px] text-text-muted bg-white/[0.04] rounded px-2 py-1 cursor-pointer hover:text-text-secondary hover:bg-white/[0.06] transition-colors duration-150"
                             >
                               {t}
                             </span>
@@ -530,7 +530,7 @@ export default function PracticeTab({ curatedProblems, onStartSession, onSolveSt
                           {p.tags.length > 3 && <span className="text-[10px] text-text-muted">+{p.tags.length - 3}</span>}
                         </div>
                       </td>
-                      <td className="py-2 px-5 text-right">
+                      <td className="py-3 px-5 text-right">
                         {isSolved ? (
                           <span className="text-[10px] font-medium text-success">Solved</span>
                         ) : (
@@ -558,7 +558,7 @@ export default function PracticeTab({ curatedProblems, onStartSession, onSolveSt
 
           {/* Pagination */}
           {totalPages > 1 && (
-            <div className="flex items-center justify-between px-5 py-2.5 border-t border-border bg-bg shrink-0">
+            <div className="flex items-center justify-between px-6 py-3 border-t border-border bg-bg shrink-0">
               <button
                 onClick={() => setPage(Math.max(0, page - 1))}
                 disabled={page === 0}

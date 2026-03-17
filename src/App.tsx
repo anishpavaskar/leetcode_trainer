@@ -466,7 +466,7 @@ export default function App() {
   return (
     <div className="h-screen flex flex-col bg-bg">
       {/* Header */}
-      <header className="flex items-center justify-between px-5 h-12 border-b border-border shrink-0">
+      <header className="flex items-center justify-between px-6 h-14 border-b border-border shrink-0">
         {/* Left: Logo */}
         <button onClick={() => { if (!inSession) setPhase('DASHBOARD'); }} className="text-[16px] font-semibold tracking-[0.05em] text-accent cursor-pointer hover:brightness-110 transition-all duration-150">RECURSE</button>
 
@@ -492,7 +492,7 @@ export default function App() {
                   }`}
                 >
                   {label}
-                  {isActive && <span className="absolute bottom-[-14px] left-0 right-0 h-[2px] bg-accent rounded-full" />}
+                  {isActive && <span className="absolute bottom-[-16px] left-0 right-0 h-[2px] bg-accent rounded-full" />}
                 </button>
               );
             })}
@@ -541,7 +541,7 @@ export default function App() {
           {inSession && (
             <button
               onClick={handleEndSession}
-              className="rounded-md border border-white/10 text-text-secondary text-xs font-medium px-3 py-1.5 transition-all duration-150 hover:bg-white/5 hover:text-text-primary cursor-pointer"
+              className="rounded-md border border-white/10 text-text-secondary text-xs font-medium px-4 py-2 transition-all duration-150 hover:bg-white/5 hover:text-text-primary cursor-pointer"
             >
               End Session
             </button>

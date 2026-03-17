@@ -25,8 +25,8 @@ export default function SettingsModal({ onClose }: SettingsModalProps) {
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm" onClick={onClose}>
-      <div className="w-full max-w-sm rounded-xl border border-white/10 bg-surface p-6 shadow-2xl" onClick={e => e.stopPropagation()}>
-        <div className="flex items-center justify-between mb-5">
+      <div className="w-full max-w-sm rounded-xl border border-white/10 bg-surface p-7 shadow-2xl" onClick={e => e.stopPropagation()}>
+        <div className="flex items-center justify-between mb-6">
           <h3 className="text-sm font-semibold text-text-primary">Settings</h3>
           <button
             onClick={onClose}
@@ -44,7 +44,7 @@ export default function SettingsModal({ onClose }: SettingsModalProps) {
           placeholder="sk-ant-..."
           className="w-full px-4 py-3 rounded-lg bg-white/[0.03] border border-white/10 text-text-primary font-mono text-sm mb-1.5 focus:border-accent focus:outline-none transition-colors duration-150"
         />
-        <p className="text-[10px] text-text-muted mb-5">
+        <p className="text-[10px] text-text-muted mb-6">
           <a
             href="https://console.anthropic.com/settings/keys"
             target="_blank"
@@ -58,7 +58,7 @@ export default function SettingsModal({ onClose }: SettingsModalProps) {
         <button
           onClick={handleSave}
           disabled={!key.trim()}
-          className="w-full rounded-md bg-accent text-white font-medium text-sm py-2.5 cursor-pointer transition-all duration-150 hover:brightness-110 disabled:opacity-30 disabled:cursor-not-allowed"
+          className="w-full rounded-md bg-accent text-white font-medium text-sm py-3 cursor-pointer transition-all duration-150 hover:brightness-110 disabled:opacity-30 disabled:cursor-not-allowed"
         >
           {saved ? 'Saved' : 'Save'}
         </button>

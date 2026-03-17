@@ -56,15 +56,15 @@ export default function DrillTab({ problems, onStart }: DrillTabProps) {
   }
 
   return (
-    <div className="max-w-lg mx-auto py-8 px-4 animate-fade-in">
+    <div className="w-full max-w-lg mx-auto px-4 sm:px-8 py-10 animate-fade-in">
       <h2 className="text-xl font-semibold text-text-primary mb-1">Drill Weaknesses</h2>
-      <p className="text-sm text-text-muted mb-6">
+      <p className="text-sm text-text-muted mb-8">
         Auto-selected problems targeting your weakest patterns.
       </p>
 
       {/* Targeting weak patterns */}
       {weakPatterns.length > 0 && (
-        <div className="mb-6">
+        <div className="mb-8">
           <label className="text-[11px] font-medium text-text-muted uppercase tracking-wider mb-2 block">
             Targeting
           </label>
@@ -83,7 +83,7 @@ export default function DrillTab({ problems, onStart }: DrillTabProps) {
       )}
 
       {/* Count pills */}
-      <div className="mb-6">
+      <div className="mb-8">
         <label className="text-[11px] font-medium text-text-muted uppercase tracking-wider mb-2 block">
           How many problems?
         </label>
@@ -105,13 +105,13 @@ export default function DrillTab({ problems, onStart }: DrillTabProps) {
       </div>
 
       {/* Selected problems — swappable */}
-      <div className="mb-6">
+      <div className="mb-8">
         <label className="text-[11px] font-medium text-text-muted uppercase tracking-wider mb-2 block">
           Problems ({queue.length})
         </label>
         <div className="space-y-1.5">
           {queue.map((p, idx) => (
-            <div key={p.id} className="flex items-center justify-between px-3 py-2 rounded-md bg-surface border border-white/5">
+            <div key={p.id} className="flex items-center justify-between px-4 py-3 rounded-md bg-surface border border-white/5">
               <div className="flex items-center gap-2 min-w-0">
                 <span className="text-xs text-text-muted tabular-nums shrink-0">#{p.lcNumber}</span>
                 <span className="text-sm text-text-primary truncate">{p.title}</span>
@@ -141,7 +141,7 @@ export default function DrillTab({ problems, onStart }: DrillTabProps) {
         <button
           onClick={handleStart}
           disabled={queue.length === 0}
-          className="rounded-md bg-accent text-white font-medium text-sm px-6 py-2.5 cursor-pointer transition-all duration-150 hover:brightness-110 disabled:opacity-30 disabled:cursor-not-allowed"
+          className="rounded-md bg-accent text-white font-medium text-sm px-8 py-3 cursor-pointer transition-all duration-150 hover:brightness-110 disabled:opacity-30 disabled:cursor-not-allowed"
         >
           Start Drill ({queue.length} problems)
         </button>

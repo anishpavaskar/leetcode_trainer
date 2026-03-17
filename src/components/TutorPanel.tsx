@@ -72,7 +72,7 @@ export default function TutorPanel({ problem, currentCode, messages, onMessagesC
   return (
     <div className="h-full flex flex-col bg-bg">
       {/* Assist meter */}
-      <div className="px-4 py-2.5 border-b border-border">
+      <div className="px-4 py-3 border-b border-border">
         <div className="flex items-center gap-2">
           <span className="text-[10px] font-medium text-text-muted uppercase tracking-wider">Assist</span>
           <div className="flex gap-0.5">
@@ -93,7 +93,7 @@ export default function TutorPanel({ problem, currentCode, messages, onMessagesC
       </div>
 
       {/* Message thread */}
-      <div ref={scrollRef} className="flex-1 overflow-y-auto p-4 space-y-4 min-h-0">
+      <div ref={scrollRef} className="flex-1 overflow-y-auto p-5 space-y-5 min-h-0">
         {messages.length === 0 && (
           <p className="text-xs text-text-muted text-center pt-8 leading-relaxed">
             Ask a question about the problem or your approach. The tutor will guide you without giving the answer.
@@ -116,7 +116,7 @@ export default function TutorPanel({ problem, currentCode, messages, onMessagesC
       </div>
 
       {/* Input */}
-      <div className="px-4 py-3 border-t border-border flex items-end gap-2">
+      <div className="px-5 py-4 border-t border-border flex items-end gap-2">
         <textarea
           ref={inputRef}
           value={input}
@@ -136,7 +136,7 @@ export default function TutorPanel({ problem, currentCode, messages, onMessagesC
         <button
           onClick={send}
           disabled={loading || !input.trim()}
-          className="rounded-md bg-accent text-white font-semibold text-sm px-5 h-10 shrink-0 cursor-pointer transition-all duration-150 hover:brightness-110 disabled:opacity-30 disabled:cursor-not-allowed"
+          className="rounded-md bg-accent text-white font-semibold text-sm px-6 h-10 shrink-0 cursor-pointer transition-all duration-150 hover:brightness-110 disabled:opacity-30 disabled:cursor-not-allowed"
         >
           Send
         </button>

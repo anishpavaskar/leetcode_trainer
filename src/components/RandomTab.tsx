@@ -69,12 +69,12 @@ export default function RandomTab({ problems, eloSystem, onStart }: RandomTabPro
   };
 
   return (
-    <div className="max-w-lg mx-auto py-8 px-4 animate-fade-in">
+    <div className="w-full max-w-lg mx-auto px-4 sm:px-8 py-10 animate-fade-in">
       <h2 className="text-xl font-semibold text-text-primary mb-1">Random Session</h2>
-      <p className="text-sm text-text-muted mb-6">Problems selected randomly matching your filters.</p>
+      <p className="text-sm text-text-muted mb-8">Problems selected randomly matching your filters.</p>
 
       {/* Count pills */}
-      <div className="mb-6">
+      <div className="mb-8">
         <label className="text-[11px] font-medium text-text-muted uppercase tracking-wider mb-2 block">How many problems?</label>
         <div className="flex gap-2">
           {[3, 5, 10].map(n => (
@@ -94,7 +94,7 @@ export default function RandomTab({ problems, eloSystem, onStart }: RandomTabPro
       </div>
 
       {/* Difficulty pills */}
-      <div className="mb-6">
+      <div className="mb-8">
         <label className="text-[11px] font-medium text-text-muted uppercase tracking-wider mb-2 block">Difficulty</label>
         <div className="flex gap-2">
           <button
@@ -122,7 +122,7 @@ export default function RandomTab({ problems, eloSystem, onStart }: RandomTabPro
       </div>
 
       {/* Elo range */}
-      <div className="mb-6">
+      <div className="mb-8">
         <label className="text-[11px] font-medium text-text-muted uppercase tracking-wider mb-2 block">
           Elo Range
           <span className="normal-case text-text-muted font-normal ml-1">(your rating: ~{Math.round(eloSystem.getRating().rating)})</span>
@@ -160,7 +160,7 @@ export default function RandomTab({ problems, eloSystem, onStart }: RandomTabPro
       </div>
 
       {/* Pattern dropdown */}
-      <div className="mb-8">
+      <div className="mb-10">
         <label className="text-[11px] font-medium text-text-muted uppercase tracking-wider mb-2 block">Pattern</label>
         <select
           value={pattern ?? ''}
@@ -174,13 +174,13 @@ export default function RandomTab({ problems, eloSystem, onStart }: RandomTabPro
 
       {/* Preview */}
       {preview && preview.length > 0 && (
-        <div className="mb-6">
+        <div className="mb-8">
           <label className="text-[11px] font-medium text-text-muted uppercase tracking-wider mb-2 block">
             Preview ({preview.length} problems)
           </label>
           <div className="space-y-1.5">
             {preview.map(p => (
-              <div key={p.id} className="flex items-center gap-2 px-3 py-2 rounded-md bg-surface border border-white/5">
+              <div key={p.id} className="flex items-center gap-2 px-4 py-3 rounded-md bg-surface border border-white/5">
                 <span className="text-xs text-text-muted tabular-nums shrink-0">#{p.lcNumber}</span>
                 <span className="text-sm text-text-primary truncate">{p.title}</span>
                 <span className={`text-[10px] font-medium shrink-0 ${
@@ -196,7 +196,7 @@ export default function RandomTab({ problems, eloSystem, onStart }: RandomTabPro
       )}
 
       {preview && preview.length === 0 && (
-        <div className="mb-6 text-sm text-warning">No problems match your filters. Try adjusting the Elo range or difficulty.</div>
+        <div className="mb-8 text-sm text-warning">No problems match your filters. Try adjusting the Elo range or difficulty.</div>
       )}
 
       {/* Actions */}
@@ -207,14 +207,14 @@ export default function RandomTab({ problems, eloSystem, onStart }: RandomTabPro
             <button
               onClick={generatePreview}
               disabled={candidateCount === 0}
-              className="rounded-md border border-accent/30 text-accent font-medium text-sm px-5 py-2.5 cursor-pointer transition-all duration-150 hover:bg-accent/5 disabled:opacity-30 disabled:cursor-not-allowed"
+              className="rounded-md border border-accent/30 text-accent font-medium text-sm px-6 py-3 cursor-pointer transition-all duration-150 hover:bg-accent/5 disabled:opacity-30 disabled:cursor-not-allowed"
             >
               Preview
             </button>
           ) : (
             <button
               onClick={() => { setPreview(null); }}
-              className="rounded-md border border-white/10 text-text-secondary font-medium text-sm px-5 py-2.5 cursor-pointer transition-all duration-150 hover:bg-white/5"
+              className="rounded-md border border-white/10 text-text-secondary font-medium text-sm px-6 py-3 cursor-pointer transition-all duration-150 hover:bg-white/5"
             >
               Reshuffle
             </button>
@@ -222,7 +222,7 @@ export default function RandomTab({ problems, eloSystem, onStart }: RandomTabPro
           <button
             onClick={preview ? startWithPreview : handleStart}
             disabled={candidateCount === 0}
-            className="rounded-md bg-accent text-white font-medium text-sm px-6 py-2.5 cursor-pointer transition-all duration-150 hover:brightness-110 disabled:opacity-30 disabled:cursor-not-allowed"
+            className="rounded-md bg-accent text-white font-medium text-sm px-8 py-3 cursor-pointer transition-all duration-150 hover:brightness-110 disabled:opacity-30 disabled:cursor-not-allowed"
           >
             Start {preview ? preview.length : count} Problems
           </button>

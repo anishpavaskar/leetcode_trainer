@@ -70,7 +70,7 @@ export default function ClassifyPhase({ problem, scratchNotes, onNotesChange, on
   return (
     <div className="h-full flex flex-col animate-fade-in" ref={containerRef}>
       {/* Top panel: Problem description */}
-      <div style={{ height: `${percent}%` }} className="min-h-0 overflow-y-auto p-6">
+      <div style={{ height: `${percent}%` }} className="min-h-0 overflow-y-auto p-8">
         {retryInfo && (
           <div className="mb-4 px-4 py-3 rounded-lg border border-warning/30 bg-warning/5 flex items-center gap-3">
             <span className="text-[11px] font-medium text-warning bg-warning/10 rounded-full px-2.5 py-0.5">RETRY</span>
@@ -111,9 +111,9 @@ export default function ClassifyPhase({ problem, scratchNotes, onNotesChange, on
       />
 
       {/* Bottom panel: Classification form */}
-      <div style={{ height: `${100 - percent}%` }} className="min-h-0 overflow-y-auto p-6">
+      <div style={{ height: `${100 - percent}%` }} className="min-h-0 overflow-y-auto p-8">
         {/* Pattern selection */}
-        <div className="mb-6">
+        <div className="mb-8">
           <h3 className="text-[11px] font-medium text-text-muted mb-3 uppercase tracking-wider">
             Classify the Pattern
           </h3>
@@ -121,7 +121,7 @@ export default function ClassifyPhase({ problem, scratchNotes, onNotesChange, on
         </div>
 
         {/* Approach */}
-        <div className="mb-6">
+        <div className="mb-8">
           <h3 className="text-[11px] font-medium text-text-muted mb-3 uppercase tracking-wider">
             Describe Your Approach
           </h3>
@@ -134,7 +134,7 @@ export default function ClassifyPhase({ problem, scratchNotes, onNotesChange, on
         </div>
 
         {/* Scratchpad */}
-        <div className="mb-6">
+        <div className="mb-8">
           <h3 className="text-[11px] font-medium text-text-muted mb-3 uppercase tracking-wider">
             Scratchpad
           </h3>
@@ -147,9 +147,9 @@ export default function ClassifyPhase({ problem, scratchNotes, onNotesChange, on
         </div>
 
         {/* Complexity */}
-        <div className="flex gap-6 mb-6">
+        <div className="flex gap-6 mb-8">
           <div>
-            <h3 className="text-[11px] font-medium text-text-muted mb-2 uppercase tracking-wider">
+            <h3 className="text-[11px] font-medium text-text-muted mb-3 uppercase tracking-wider">
               Expected Time
             </h3>
             <select
@@ -161,7 +161,7 @@ export default function ClassifyPhase({ problem, scratchNotes, onNotesChange, on
             </select>
           </div>
           <div>
-            <h3 className="text-[11px] font-medium text-text-muted mb-2 uppercase tracking-wider">
+            <h3 className="text-[11px] font-medium text-text-muted mb-3 uppercase tracking-wider">
               Expected Space
             </h3>
             <select
@@ -178,7 +178,7 @@ export default function ClassifyPhase({ problem, scratchNotes, onNotesChange, on
         <button
           onClick={handleSubmit}
           disabled={!canSubmit}
-          className="rounded-md bg-accent text-white font-medium text-sm px-6 py-2.5 cursor-pointer transition-all duration-150 hover:brightness-110 disabled:opacity-30 disabled:cursor-not-allowed"
+          className="rounded-md bg-accent text-white font-medium text-sm px-8 py-3 cursor-pointer transition-all duration-150 hover:brightness-110 disabled:opacity-30 disabled:cursor-not-allowed"
         >
           Start Solving
         </button>

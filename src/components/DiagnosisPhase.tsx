@@ -98,20 +98,20 @@ export default function DiagnosisPhase({
             {onRetry && (
               <button
                 onClick={onRetry}
-                className="rounded-md bg-accent text-white font-medium text-sm px-5 py-2.5 cursor-pointer transition-all duration-150 hover:brightness-110"
+                className="rounded-md bg-accent text-white font-medium text-sm px-6 py-3 cursor-pointer transition-all duration-150 hover:brightness-110"
               >
                 Retry
               </button>
             )}
             <button
               onClick={onNext}
-              className="rounded-md border border-white/10 text-text-secondary font-medium text-sm px-5 py-2.5 cursor-pointer transition-all duration-150 hover:bg-white/5"
+              className="rounded-md border border-white/10 text-text-secondary font-medium text-sm px-6 py-3 cursor-pointer transition-all duration-150 hover:bg-white/5"
             >
               Skip Diagnosis
             </button>
             <button
               onClick={onEndSession}
-              className="rounded-md border border-white/10 text-text-secondary font-medium text-sm px-5 py-2.5 cursor-pointer transition-all duration-150 hover:bg-white/5"
+              className="rounded-md border border-white/10 text-text-secondary font-medium text-sm px-6 py-3 cursor-pointer transition-all duration-150 hover:bg-white/5"
             >
               End Session
             </button>
@@ -124,8 +124,8 @@ export default function DiagnosisPhase({
   const showDiff = userCode && userCode.trim().length > 0 && diagnosis.correctedCode;
 
   return (
-    <div className="h-full overflow-y-auto p-8 animate-fade-in">
-      <div className="max-w-2xl mx-auto space-y-8">
+    <div className="h-full overflow-y-auto p-10 animate-fade-in">
+      <div className="max-w-2xl mx-auto space-y-10">
         <h2 className="text-2xl font-semibold tracking-tight text-text-primary">Diagnosis</h2>
         {(problemElo || ratingDelta != null) && (
           <div className="flex items-center gap-4 text-xs text-text-muted">
@@ -251,16 +251,16 @@ export default function DiagnosisPhase({
         )}
 
         {/* Actions */}
-        <div className="flex gap-3 pt-2">
+        <div className="flex gap-3 pt-4">
           <button
             onClick={onNext}
-            className="rounded-md bg-accent text-white font-medium text-sm px-6 py-2.5 cursor-pointer transition-all duration-150 hover:brightness-110"
+            className="rounded-md bg-accent text-white font-medium text-sm px-8 py-3 cursor-pointer transition-all duration-150 hover:brightness-110"
           >
             Next Problem
           </button>
           <button
             onClick={onEndSession}
-            className="rounded-md border border-white/10 text-text-secondary font-medium text-sm px-5 py-2.5 cursor-pointer transition-all duration-150 hover:bg-white/5 hover:text-text-primary"
+            className="rounded-md border border-white/10 text-text-secondary font-medium text-sm px-6 py-3 cursor-pointer transition-all duration-150 hover:bg-white/5 hover:text-text-primary"
           >
             End Session
           </button>

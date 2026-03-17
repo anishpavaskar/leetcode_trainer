@@ -12,8 +12,8 @@ interface DashboardProps {
 }
 
 // ─── Shared constants ────────────────────────────────────────────
-const SECTION = 'text-[11px] font-medium text-text-muted uppercase tracking-[0.05em] mb-4';
-const CARD = 'bg-surface rounded-lg p-5 border border-[rgba(240,246,252,0.06)]';
+const SECTION = 'text-[11px] font-medium text-text-muted uppercase tracking-[0.05em] mb-5';
+const CARD = 'bg-surface rounded-lg p-6 border border-[rgba(240,246,252,0.06)]';
 
 // ─── Export handler ──────────────────────────────────────────────
 function handleExport() {
@@ -97,7 +97,7 @@ export default function Dashboard({ eloSystem }: DashboardProps) {
 
   return (
     <div className="h-full overflow-y-auto animate-fade-in">
-      <div className="max-w-[1000px] mx-auto px-12 py-10 space-y-8">
+      <div className="w-full max-w-[1000px] mx-auto px-4 sm:px-8 md:px-12 py-12 space-y-10">
 
         {/* ═══ S1: HERO RATING ═══ */}
         <HeroRating
@@ -112,7 +112,7 @@ export default function Dashboard({ eloSystem }: DashboardProps) {
         <QuickStats stats={stats} />
 
         {/* ═══ S3: TWO-COLUMN (Elo Leaks + AI Diagnosis) ═══ */}
-        <div className="grid grid-cols-2 gap-8">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           <EloLeaksCard diagnostics={eloDiagnostics} />
           <AIDiagnosisCard profile={profile} />
         </div>
@@ -164,7 +164,7 @@ export default function Dashboard({ eloSystem }: DashboardProps) {
         )}
 
         {/* ═══ BOTTOM: UTILITIES ═══ */}
-        <div className="flex justify-center gap-6 pt-4 pb-8">
+        <div className="flex justify-center gap-6 pt-6 pb-10">
           <input ref={fileInputRef} type="file" accept=".json" onChange={handleImport} className="hidden" />
           <button
             onClick={() => fileInputRef.current?.click()}
@@ -346,8 +346,8 @@ function QuickStats({ stats }: { stats: Stats }) {
   const solveRate = stats.total > 0 ? Math.round((stats.solved / stats.total) * 100) : 0;
 
   return (
-    <div className="border-t border-b border-[rgba(240,246,252,0.06)] py-6">
-      <div className="grid grid-cols-5 gap-4">
+    <div className="border-t border-b border-[rgba(240,246,252,0.06)] py-8">
+      <div className="grid grid-cols-3 sm:grid-cols-5 gap-4 sm:gap-8 justify-items-center">
         <StatCell label="Problems" value={String(stats.total)} />
         <StatCell label="Solve Rate" value={`${solveRate}%`} color={rateColor(solveRate)} />
         <StatCell label="Classify Acc" value={`${stats.classifyAccuracy}%`} color={rateColor(stats.classifyAccuracy)} />
@@ -361,8 +361,8 @@ function QuickStats({ stats }: { stats: Stats }) {
 function StatCell({ label, value, color = 'text-text-primary' }: { label: string; value: string; color?: string }) {
   return (
     <div className="text-center">
-      <div className={`text-[28px] font-semibold tracking-tight tabular-nums leading-none ${color}`}>{value}</div>
-      <div className="text-[10px] text-text-muted uppercase tracking-[0.05em] mt-2">{label}</div>
+      <div className={`text-[28px] font-semibold tracking-tight tabular-nums leading-[1.2] ${color}`}>{value}</div>
+      <div className="text-[11px] text-text-muted uppercase tracking-[0.05em] mt-2.5">{label}</div>
     </div>
   );
 }
@@ -444,10 +444,10 @@ function AIDiagnosisCard({ profile }: { profile: ReturnType<typeof getDiagnostic
     <div className={`${CARD} border-l-[3px] border-l-accent`}>
       <div className={SECTION}>AI Diagnosis</div>
 
-      <p className="text-[14px] font-semibold text-text-primary leading-[1.5] mb-2">
+      <p className="text-[14px] font-semibold text-text-primary leading-[1.4] mb-3">
         {profile.primaryBottleneck}
       </p>
-      <p className="text-[13px] text-text-secondary leading-[1.6] mb-3">
+      <p className="text-[13px] text-text-secondary leading-[1.6] mb-4">
         {profile.evidence}
       </p>
 
@@ -482,7 +482,7 @@ function RecommendedPractice({ ranges }: { ranges: ReturnType<typeof EloRatingSy
   return (
     <div>
       <div className={SECTION}>Recommended Practice</div>
-      <div className="flex items-center justify-center gap-2">
+      <div className="flex items-center justify-center gap-2 flex-wrap">
         <span className="text-[12px] font-medium text-success border border-success/30 rounded-full px-4 py-1.5 tabular-nums">
           Warmup {ranges.warmup.min}&ndash;{ranges.warmup.max}
         </span>
@@ -513,7 +513,7 @@ function PatternSection({
 
   return (
     <div className={CARD}>
-      <div className={`grid gap-8 ${hasPatterns && hasConfusion ? 'grid-cols-[55%_45%]' : ''}`}>
+      <div className={`grid gap-6 md:gap-8 ${hasPatterns && hasConfusion ? 'grid-cols-1 md:grid-cols-[55%_45%]' : ''}`}>
         {/* LEFT: Pattern bars */}
         {hasPatterns && (
           <div>
@@ -547,7 +547,7 @@ function PatternSection({
 
         {/* RIGHT: Confusion data */}
         {hasConfusion && (
-          <div className={hasPatterns ? 'border-l border-[rgba(240,246,252,0.06)] pl-8' : ''}>
+          <div className={hasPatterns ? 'md:border-l border-t md:border-t-0 border-[rgba(240,246,252,0.06)] pt-6 md:pt-0 md:pl-8' : ''}>
             <div className="flex items-baseline gap-2 mb-4">
               <span className="text-[11px] font-medium text-text-muted uppercase tracking-[0.05em]">Confusion</span>
               <span className="text-[10px] text-text-muted tabular-nums">
@@ -560,10 +560,10 @@ function PatternSection({
               <div className="space-y-2.5 mb-4">
                 {confusion!.topConfusions.slice(0, 5).map((c, i) => (
                   <div key={i} className="flex items-center gap-2 text-xs">
-                    <span className="font-medium text-failure bg-failure/10 rounded-full px-2 py-0.5 shrink-0">{c.guessed}</span>
-                    <span className="text-text-muted">&rarr;</span>
-                    <span className="font-medium text-accent bg-accent/10 rounded-full px-2 py-0.5 shrink-0">{c.actual}</span>
-                    <span className="text-text-muted tabular-nums">({c.count}x)</span>
+                    <span className="font-medium text-failure bg-failure/10 rounded-full px-2 py-0.5 shrink-0 min-w-[80px] text-center truncate">{c.guessed}</span>
+                    <span className="text-text-muted shrink-0 w-4 text-center">&rarr;</span>
+                    <span className="font-medium text-accent bg-accent/10 rounded-full px-2 py-0.5 shrink-0 min-w-[80px] text-center truncate">{c.actual}</span>
+                    <span className="text-text-muted tabular-nums shrink-0">({c.count}x)</span>
                   </div>
                 ))}
               </div>
@@ -628,7 +628,7 @@ function ThinkingSection({ thinking }: { thinking: ThinkingTraceAnalysis }) {
       {expanded && (
         <div className="mt-4 space-y-5">
           {/* Mini stats */}
-          <div className="grid grid-cols-4 gap-4">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
             <MiniStat
               label="Planning"
               value={`${aggregate.planningRate}%`}
@@ -680,8 +680,8 @@ function ThinkingSection({ thinking }: { thinking: ThinkingTraceAnalysis }) {
 function MiniStat({ label, value, color, suffix }: { label: string; value: string; color: string; suffix?: string }) {
   return (
     <div className="text-center">
-      <div className={`text-[20px] font-semibold tabular-nums leading-none ${color}`}>{value}</div>
-      <div className="text-[10px] text-text-muted uppercase tracking-[0.05em] mt-1.5">
+      <div className={`text-[20px] font-semibold tabular-nums leading-[1.2] ${color}`}>{value}</div>
+      <div className="text-[11px] text-text-muted uppercase tracking-[0.05em] mt-2">
         {label}
         {suffix && <span className="text-text-muted/60 normal-case tracking-normal">{suffix}</span>}
       </div>
@@ -709,8 +709,8 @@ function RatingHistorySection({ trajectory }: { trajectory: TrajectoryPoint[] })
         {items.map((pt, i) => (
           <div
             key={pt.attempt}
-            className={`flex items-center gap-4 py-1.5 px-2 rounded text-[13px] transition-colors hover:bg-white/[0.02] ${
-              i % 2 === 1 ? 'bg-white/[0.01]' : ''
+            className={`flex items-center gap-4 py-2.5 px-3 rounded text-[13px] transition-colors hover:bg-white/[0.02] ${
+              i % 2 === 1 ? 'bg-white/[0.015]' : ''
             }`}
           >
             <span className="text-text-primary truncate flex-1 min-w-0">
@@ -764,7 +764,7 @@ function ProblemTracesSection({ thinking }: { thinking: ThinkingTraceAnalysis })
             <div key={trace.problemId}>
               <button
                 onClick={() => setExpandedTrace(expandedTrace === trace.problemId ? null : trace.problemId)}
-                className="w-full flex items-center gap-3 py-1.5 px-2 rounded text-xs text-text-secondary hover:bg-white/[0.02] cursor-pointer transition-colors"
+                className="w-full flex items-center gap-3 py-2.5 px-3 rounded text-xs text-text-secondary hover:bg-white/[0.02] cursor-pointer transition-colors"
               >
                 <span className="text-[10px] text-text-muted shrink-0">{expandedTrace === trace.problemId ? '\u25BC' : '\u25B6'}</span>
                 <span className="truncate flex-1 text-left text-[13px] text-text-primary">{trace.title}</span>
@@ -835,20 +835,26 @@ function SessionHistorySection({ sessions }: { sessions: { sessionId: string; da
       </button>
 
       <div>
+        <div className="grid grid-cols-[6rem_1fr_5rem_5.5rem] sm:grid-cols-[6rem_8rem_6rem_7rem] items-center gap-3 sm:gap-4 px-3 pb-1.5 text-[10px] text-text-muted uppercase tracking-wider">
+          <span>Date</span>
+          <span>Count</span>
+          <span className="text-right">Solved</span>
+          <span className="text-right">Classified</span>
+        </div>
         {items.map((s, i) => {
           const solved = s.problems.filter(p => p.result === 'solved').length;
           const correct = s.problems.filter(p => p.userPattern === p.actualPattern).length;
           const solveRate = s.problems.length > 0 ? Math.round((solved / s.problems.length) * 100) : 0;
           const classifyRate = s.problems.length > 0 ? Math.round((correct / s.problems.length) * 100) : 0;
           return (
-            <div key={s.sessionId} className={`flex items-center gap-6 py-1.5 px-2 rounded text-[12px] ${i % 2 === 1 ? 'bg-white/[0.015]' : ''}`}>
-              <span className="text-text-muted w-24 tabular-nums font-mono">{s.date}</span>
-              <span className="text-text-secondary">{s.problems.length} problems</span>
-              <span className={`tabular-nums ${rateColor(solveRate, [30, 70])}`}>
-                {solveRate}% solved
+            <div key={s.sessionId} className={`grid grid-cols-[6rem_1fr_5rem_5.5rem] sm:grid-cols-[6rem_8rem_6rem_7rem] items-center gap-3 sm:gap-4 py-2.5 px-3 rounded text-[13px] ${i % 2 === 1 ? 'bg-white/[0.015]' : ''}`}>
+              <span className="text-text-muted tabular-nums font-mono truncate">{s.date}</span>
+              <span className="text-text-secondary truncate">{s.problems.length} problems</span>
+              <span className={`tabular-nums text-right ${rateColor(solveRate, [30, 70])}`}>
+                {solveRate}%
               </span>
-              <span className={`tabular-nums ${rateColor(classifyRate, [30, 70])}`}>
-                {classifyRate}% classified
+              <span className={`tabular-nums text-right ${rateColor(classifyRate, [30, 70])}`}>
+                {classifyRate}%
               </span>
             </div>
           );
