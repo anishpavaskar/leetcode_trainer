@@ -23,7 +23,7 @@ export type StuckReason = "recognition" | "approach" | "implementation" | "debug
 
 export type LeetCodeResult = "Accepted" | "Wrong Answer" | "TLE" | "Runtime Error" | "Didn't Submit";
 
-export type AppPhase = "SESSION_START" | "CLASSIFY" | "SOLVE" | "DEBRIEF" | "DIAGNOSIS" | "DASHBOARD" | "RETRY_PICKER" | "LIBRARY" | "LIBRARY_SOLVE";
+export type AppPhase = "DASHBOARD" | "PRACTICE" | "DRILL" | "RANDOM" | "CLASSIFY" | "SOLVE" | "DEBRIEF" | "DIAGNOSIS" | "LIBRARY_SOLVE";
 
 export interface Problem {
   id: string;

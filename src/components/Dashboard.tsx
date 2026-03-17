@@ -8,11 +8,6 @@ import { analyzeFromSessions } from '../lib/confusion-matrix';
 import type { ConfusionMatrix, ThinkingTraceAnalysis, ThinkingTrace, ThinkingStep } from '../lib/confusion-matrix';
 
 interface DashboardProps {
-  onStartSession: () => void;
-  onDrillWeaknesses?: () => void;
-  onRetryFailures?: () => void;
-  hasWeaknesses?: boolean;
-  hasFailures?: boolean;
   eloSystem: EloRatingSystem;
 }
 
@@ -29,7 +24,7 @@ function handleExport() {
   URL.revokeObjectURL(url);
 }
 
-export default function Dashboard({ onStartSession, onDrillWeaknesses, onRetryFailures, hasWeaknesses, hasFailures, eloSystem }: DashboardProps) {
+export default function Dashboard({ eloSystem }: DashboardProps) {
   const [refreshKey, setRefreshKey] = useState(0);
   const [importMsg, setImportMsg] = useState<{ text: string; isError: boolean } | null>(null);
   const importTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -66,7 +61,7 @@ export default function Dashboard({ onStartSession, onDrillWeaknesses, onRetryFa
   const profile = getDiagnosticProfile();
 
   if (allAttempts.length === 0) {
-    return <EmptyState onStartSession={onStartSession} />;
+    return <EmptyState />;
   }
 
   const stats = computeStats(allAttempts);
@@ -93,31 +88,7 @@ export default function Dashboard({ onStartSession, onDrillWeaknesses, onRetryFa
           thinking={thinking}
         />
 
-        {/* ═══ ACTION BUTTONS ═══ */}
-        <div className="flex items-center justify-center gap-3">
-          {hasFailures && onRetryFailures && (
-            <button
-              onClick={onRetryFailures}
-              className="rounded-md border border-failure/30 text-failure font-medium text-sm px-5 py-2.5 cursor-pointer transition-all duration-150 hover:bg-failure/5"
-            >
-              Retry Failures
-            </button>
-          )}
-          {hasWeaknesses && onDrillWeaknesses && (
-            <button
-              onClick={onDrillWeaknesses}
-              className="rounded-md border border-warning/30 text-warning font-medium text-sm px-5 py-2.5 cursor-pointer transition-all duration-150 hover:bg-warning/5"
-            >
-              Drill Weaknesses
-            </button>
-          )}
-          <button
-            onClick={onStartSession}
-            className="rounded-md bg-accent text-white font-medium text-sm px-6 py-2.5 cursor-pointer transition-all duration-150 hover:brightness-110"
-          >
-            Start Session
-          </button>
-        </div>
+        {/* Profile is view-only — actions live in Practice/Drill/Random tabs */}
 
         {/* ═══ S2: ELO LEAKS + RECOMMENDED PRACTICE (side by side) ═══ */}
         {(eloDiagnostics?.primaryLeak || true) && (
@@ -504,21 +475,15 @@ function RatingHeroCard({
 
 /* ═══════════════════════════════════════════════════════════════ */
 
-function EmptyState({ onStartSession }: { onStartSession: () => void }) {
+function EmptyState() {
   return (
     <div className="h-full flex items-center justify-center animate-fade-in">
       <div className="text-center max-w-md">
         <div className="text-[72px] font-bold tracking-tight text-text-muted elo-pulse leading-none mb-4">???</div>
         <h2 className="text-3xl font-semibold tracking-tight text-text-primary mb-3">RECURSE</h2>
-        <p className="text-sm text-text-secondary mb-8 leading-relaxed">
-          Complete a problem to get your rating.
+        <p className="text-sm text-text-secondary leading-relaxed">
+          Complete a problem to get your rating. Use the Practice, Drill, or Random tabs to start.
         </p>
-        <button
-          onClick={onStartSession}
-          className="rounded-md bg-accent text-white font-medium text-sm px-8 py-3 cursor-pointer transition-all duration-150 hover:brightness-110"
-        >
-          Start Session
-        </button>
       </div>
     </div>
   );

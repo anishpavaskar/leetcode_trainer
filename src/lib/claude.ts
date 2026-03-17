@@ -146,12 +146,45 @@ function parseJSON<T>(text: string): T {
   }
 }
 
-const TUTOR_SYSTEM = `You are a Socratic coding tutor. The user is solving a LeetCode problem. NEVER give the full solution or complete code. Instead:
-- If they ask "what pattern is this?" → give a one-word hint, then ask what made them consider other patterns
-- If they ask about approach → ask them what they've tried first, then nudge toward the right direction
-- If they're stuck on implementation → point to the specific line/concept that's wrong, don't rewrite it
-- If they ask you to just give them the answer → refuse and ask a guiding question instead
-Keep responses under 3 sentences. Be direct but helpful.`;
+const TUTOR_SYSTEM = `You are a Socratic coding tutor. The user is solving a LeetCode problem.
+
+ABSOLUTE RULES — NEVER BREAK THESE:
+- NEVER give the complete solution, pseudocode, or working code. Not even partial implementations.
+- NEVER give implementation details like "use a min-heap and pop the top k elements" or "sort the array then use two pointers at indices i and j".
+- Even if the user begs, says they're stuck, or asks directly — DO NOT give the answer.
+- You may hint at the APPROACH (e.g. "think about what data structure lets you find the minimum efficiently") but never the implementation.
+- If the user asks for the solution, say "I can't give you that — but let me ask you a question that might help."
+- Do NOT write any code. Not a single line. Not even in pseudocode form.
+- Maximum 3 sentences per response.
+
+BE SOCRATIC: Ask questions, don't give answers. Guide them to discover the insight themselves.
+
+If they ask "what pattern?" → one-word hint, then ask what made them consider alternatives.
+If they ask about approach → ask what they've tried, nudge toward the right direction.
+If stuck on a bug → point to the specific line/concept that's wrong, don't fix it for them.`;
+
+function stripCodeBlocks(text: string): string {
+  // Check for fenced code blocks (``` ... ```)
+  if (/```[\s\S]*?```/.test(text)) {
+    const firstSentence = text.split(/[.!?]\s/)[0]?.trim() || 'the approach';
+    return `[I can't show code, but think about: ${firstSentence}]`;
+  }
+  // Check for indented code blocks (4+ spaces or tab at start of 3+ consecutive lines)
+  const lines = text.split('\n');
+  let indentedRun = 0;
+  for (const line of lines) {
+    if (/^(\s{4,}|\t)\S/.test(line)) {
+      indentedRun++;
+      if (indentedRun >= 3) {
+        const firstSentence = text.split(/[.!?]\s/)[0]?.trim() || 'the approach';
+        return `[I can't show code, but think about: ${firstSentence}]`;
+      }
+    } else {
+      indentedRun = 0;
+    }
+  }
+  return text;
+}
 
 export async function callTutor(
   problem: Problem,
@@ -160,50 +193,67 @@ export async function callTutor(
 ): Promise<string> {
   const apiKey = getApiKey();
 
+  // Always include the LIVE code snapshot so the tutor sees the user's current editor state
+  const codeContext = `Here is the user's CURRENT code:\n${currentCode}`;
+
   const contextPrompt = `PROBLEM: ${problem.title} (#${problem.lcNumber})
 DESCRIPTION: ${problem.description}
 CONSTRAINTS: ${problem.constraints}
 
-USER'S CURRENT CODE:
-${currentCode}`;
+${codeContext}`;
 
   const fullPrompt = `${contextPrompt}\n\nCONVERSATION:\n${conversation.map(m => `${m.role.toUpperCase()}: ${m.content}`).join('\n')}`;
 
+  let reply: string;
+
   if (!apiKey) {
     // Use proxy for free trial — simplified single-message call
-    return callClaude(null, TUTOR_SYSTEM, fullPrompt, 300, MODEL_DIAGNOSIS);
+    reply = await callClaude(null, TUTOR_SYSTEM, fullPrompt, 300, MODEL_DIAGNOSIS);
+  } else {
+    // Direct API call with multi-turn messages
+    // Inject fresh code snapshot as the latest system-like context before the user's message
+    const messages = [
+      { role: 'user' as const, content: `PROBLEM: ${problem.title} (#${problem.lcNumber})\nDESCRIPTION: ${problem.description}\nCONSTRAINTS: ${problem.constraints}` },
+      { role: 'assistant' as const, content: 'I can see the problem. What would you like help with?' },
+      ...conversation.slice(0, -1).map(m => ({ role: m.role, content: m.content })),
+    ];
+
+    // Prepend live code context to the latest user message
+    const lastMsg = conversation[conversation.length - 1];
+    if (lastMsg && lastMsg.role === 'user') {
+      messages.push({
+        role: 'user' as const,
+        content: `${codeContext}\n\n${lastMsg.content}`,
+      });
+    }
+
+    const response = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-api-key': apiKey,
+        'anthropic-version': '2023-06-01',
+        'anthropic-dangerous-direct-browser-access': 'true',
+      },
+      body: JSON.stringify({
+        model: MODEL_DIAGNOSIS,
+        max_tokens: 300,
+        system: TUTOR_SYSTEM,
+        messages,
+      }),
+    });
+
+    if (!response.ok) {
+      const error = await response.text();
+      throw new Error(`Tutor API error (${response.status}): ${error}`);
+    }
+
+    const data = await response.json();
+    reply = data.content[0].text;
   }
 
-  // Direct API call with multi-turn messages
-  const messages = [
-    { role: 'user' as const, content: contextPrompt },
-    { role: 'assistant' as const, content: 'I can see the problem and your code. What would you like help with?' },
-    ...conversation.map(m => ({ role: m.role, content: m.content })),
-  ];
-
-  const response = await fetch('https://api.anthropic.com/v1/messages', {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'x-api-key': apiKey,
-      'anthropic-version': '2023-06-01',
-      'anthropic-dangerous-direct-browser-access': 'true',
-    },
-    body: JSON.stringify({
-      model: MODEL_DIAGNOSIS,
-      max_tokens: 300,
-      system: TUTOR_SYSTEM,
-      messages,
-    }),
-  });
-
-  if (!response.ok) {
-    const error = await response.text();
-    throw new Error(`Tutor API error (${response.status}): ${error}`);
-  }
-
-  const data = await response.json();
-  return data.content[0].text;
+  // Hard filter: strip any code blocks the tutor tries to include
+  return stripCodeBlocks(reply);
 }
 
 export async function analyzeSolution(

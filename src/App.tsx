@@ -12,7 +12,7 @@ import type {
 } from './types';
 import { computeScratchpadMetrics } from './lib/scratchpadMetrics';
 import { hasApiKey as checkHasApiKey, saveSession, getRecentSessions, getAllAttempts, saveDiagnosticProfile, getSessions, incrementFreeTrial, isFreeTrialExhausted } from './lib/storage';
-import { selectNextProblem, selectWeaknessProblems, getRetryableProblemIds } from './lib/problemSelector';
+import { selectNextProblem } from './lib/problemSelector';
 import { analyzeSolution, generateProfile } from './lib/claude';
 import { EloRatingSystem, loadEloSystem, saveEloSystem } from './lib/elo';
 import { problems } from './data/problems';
@@ -22,12 +22,12 @@ import SolvePhase from './components/SolvePhase';
 import DebriefPhase from './components/DebriefPhase';
 import DiagnosisPhase from './components/DiagnosisPhase';
 import Dashboard from './components/Dashboard';
-import RetryPicker from './components/RetryPicker';
 import SessionLog from './components/SessionLog';
 import SettingsModal from './components/SettingsModal';
-import Library from './components/Library';
 import LibrarySolve from './components/LibrarySolve';
-import SessionSetup from './components/SessionSetup';
+import PracticeTab from './components/PracticeTab';
+import DrillTab from './components/DrillTab';
+import RandomTab from './components/RandomTab';
 import type { LibraryProblem } from './data/libraryProblems';
 
 function generateId(): string {
@@ -35,7 +35,7 @@ function generateId(): string {
 }
 
 function inSessionCheck(phase: AppPhase): boolean {
-  return phase !== 'DASHBOARD' && phase !== 'SESSION_START' && phase !== 'RETRY_PICKER' && phase !== 'LIBRARY' && phase !== 'LIBRARY_SOLVE';
+  return phase !== 'DASHBOARD' && phase !== 'PRACTICE' && phase !== 'DRILL' && phase !== 'RANDOM' && phase !== 'LIBRARY_SOLVE';
 }
 
 export default function App() {
@@ -95,12 +95,6 @@ export default function App() {
     notes: string;
   } | null>(null);
 
-  // Start a new session — show the "how many problems?" prompt first
-  const handleStartSession = useCallback(() => {
-    setSessionMode('normal');
-    setPhase('SESSION_START');
-  }, []);
-
   const resetProblemState = () => {
     setClassifyData(null);
     setSolveData(null);
@@ -130,43 +124,6 @@ export default function App() {
     setPhase('CLASSIFY');
   };
 
-  // Drill weaknesses — auto-select weak-pattern problems
-  const handleDrillWeaknesses = useCallback(() => {
-    const historical = getAllAttempts();
-    const queue = selectWeaknessProblems(problems, historical, 5);
-    startSessionWith(queue, 'drill');
-  }, []);
-
-  // Retry failures — show the picker
-  const handleRetryFailures = useCallback(() => {
-    setPhase('RETRY_PICKER');
-  }, []);
-
-  // After user picks problems in RetryPicker
-  const handleRetrySelect = useCallback((problemIds: string[]) => {
-    const historical = getAllAttempts();
-    const allSessions = getSessions();
-    const queue = problemIds
-      .map(id => problems.find(p => p.id === id))
-      .filter((p): p is Problem => p !== undefined);
-
-    if (queue.length === 0) {
-      setPhase('DASHBOARD');
-      return;
-    }
-
-    // Find previous attempt info for the first problem
-    const firstId = queue[0].id;
-    const prevAttempt = historical.filter(a => a.problemId === firstId).pop();
-    const prevSession = allSessions.find(s => s.problems.some(p => p.problemId === firstId));
-
-    setRetryInfo(prevAttempt ? {
-      date: prevSession?.date || 'unknown',
-      failureMode: prevAttempt.failureMode,
-    } : null);
-
-    startSessionWith(queue, 'retry');
-  }, []);
 
   // Pick next problem within current session
   const startNextProblem = useCallback(() => {
@@ -402,7 +359,7 @@ export default function App() {
     return (
       <ApiKeySetup
         onComplete={() => { setHasApiKey(true); setShowLanding(false); }}
-        onFreeTrial={() => { setShowLanding(false); handleStartSession(); }}
+        onFreeTrial={() => { setShowLanding(false); setPhase('PRACTICE'); }}
       />
     );
   }
@@ -416,11 +373,6 @@ export default function App() {
       />
     );
   }
-
-  // Compute whether drill/retry buttons should show
-  const allHistorical = getAllAttempts();
-  const hasWeaknesses = allHistorical.length >= 4; // Need some history for meaningful weakness detection
-  const hasFailures = getRetryableProblemIds(allHistorical).length > 0;
 
   const inSession = inSessionCheck(phase);
   const isMac = /Mac|iPhone|iPad/.test(navigator.platform);
@@ -437,17 +389,18 @@ export default function App() {
           <nav className="flex items-center gap-8">
             {([
               ['DASHBOARD', 'Profile'],
-              ['SESSION_START', 'Train'],
-              ['LIBRARY', 'Library'],
+              ['PRACTICE', 'Practice'],
+              ['DRILL', 'Drill'],
+              ['RANDOM', 'Random'],
             ] as const).map(([target, label]) => {
               const isActive =
                 target === 'DASHBOARD' ? phase === 'DASHBOARD' :
-                target === 'SESSION_START' ? phase === 'SESSION_START' || phase === 'RETRY_PICKER' :
-                phase === 'LIBRARY' || phase === 'LIBRARY_SOLVE';
+                target === 'PRACTICE' ? phase === 'PRACTICE' || phase === 'LIBRARY_SOLVE' :
+                phase === target;
               return (
                 <button
                   key={target}
-                  onClick={() => setPhase(target === 'SESSION_START' ? 'SESSION_START' : target as AppPhase)}
+                  onClick={() => setPhase(target as AppPhase)}
                   className={`relative text-[14px] font-medium cursor-pointer transition-colors duration-150 pb-0.5 ${
                     isActive ? 'text-accent' : 'text-text-secondary hover:text-text-primary'
                   }`}
@@ -462,7 +415,6 @@ export default function App() {
           <div className="flex items-center gap-3 text-xs text-text-secondary">
             {session && <span className="text-text-muted">{session.date}</span>}
             {sessionMode === 'drill' && <span className="text-[11px] font-medium bg-warning/10 text-warning rounded-full px-2.5 py-0.5">DRILL</span>}
-            {sessionMode === 'retry' && <span className="text-[11px] font-medium bg-failure/10 text-failure rounded-full px-2.5 py-0.5">RETRY</span>}
             {session && <span>Problem {problemIndex}{sessionTarget ? ` / ${sessionTarget}` : ''}</span>}
           </div>
         )}
@@ -496,44 +448,35 @@ export default function App() {
       {/* Main content */}
       <main className="flex-1 min-h-0">
         {phase === 'DASHBOARD' && (
-          <Dashboard
-            onStartSession={handleStartSession}
-            onDrillWeaknesses={handleDrillWeaknesses}
-            onRetryFailures={handleRetryFailures}
-            hasWeaknesses={hasWeaknesses}
-            hasFailures={hasFailures}
-            eloSystem={eloSystem}
-          />
+          <Dashboard eloSystem={eloSystem} />
         )}
-        {phase === 'LIBRARY' && (
-          <Library
-            onSolve={(problem) => {
+        {phase === 'PRACTICE' && (
+          <PracticeTab
+            curatedProblems={problems}
+            onStartSession={(queue, mode) => startSessionWith(queue, mode)}
+            onSolveStandalone={(problem: LibraryProblem) => {
               setLibraryProblem(problem);
               setPhase('LIBRARY_SOLVE');
             }}
-            onBack={() => setPhase('DASHBOARD')}
-            onStartSession={handleStartSession}
+          />
+        )}
+        {phase === 'DRILL' && (
+          <DrillTab
+            problems={problems}
+            onStart={(queue, mode) => startSessionWith(queue, mode)}
+          />
+        )}
+        {phase === 'RANDOM' && (
+          <RandomTab
+            problems={problems}
+            eloSystem={eloSystem}
+            onStart={(queue, mode) => startSessionWith(queue, mode)}
           />
         )}
         {phase === 'LIBRARY_SOLVE' && libraryProblem && (
           <LibrarySolve
             problem={libraryProblem}
-            onBack={() => setPhase('LIBRARY')}
-          />
-        )}
-        {phase === 'SESSION_START' && (
-          <SessionSetup
-            problems={problems}
-            eloSystem={eloSystem}
-            onStart={(queue, mode) => startSessionWith(queue, mode)}
-            onCancel={() => setPhase('DASHBOARD')}
-          />
-        )}
-        {phase === 'RETRY_PICKER' && (
-          <RetryPicker
-            failures={getRetryableProblemIds(allHistorical)}
-            onSelect={handleRetrySelect}
-            onCancel={() => setPhase('DASHBOARD')}
+            onBack={() => setPhase('PRACTICE')}
           />
         )}
         {phase === 'CLASSIFY' && currentProblem && (

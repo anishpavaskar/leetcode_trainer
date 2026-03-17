@@ -17,7 +17,7 @@ export default function TutorPanel({ problem, currentCode, messages, onMessagesC
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
-  const inputRef = useRef<HTMLInputElement>(null);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
   const lastSendRef = useRef<number>(0);
 
   const userMessageCount = messages.filter(m => m.role === 'user').length;
@@ -42,6 +42,7 @@ export default function TutorPanel({ problem, currentCode, messages, onMessagesC
     lastSendRef.current = now;
 
     setInput('');
+    if (inputRef.current) inputRef.current.style.height = '40px';
     setError(null);
     const updated: TutorMessage[] = [...messages, { role: 'user', content: text }];
     onMessagesChange(updated);
@@ -115,21 +116,27 @@ export default function TutorPanel({ problem, currentCode, messages, onMessagesC
       </div>
 
       {/* Input */}
-      <div className="px-4 py-3 border-t border-border flex gap-2">
-        <input
+      <div className="px-4 py-3 border-t border-border flex items-end gap-2">
+        <textarea
           ref={inputRef}
-          type="text"
           value={input}
-          onChange={e => setInput(e.target.value)}
+          onChange={e => {
+            setInput(e.target.value);
+            // Auto-grow: reset height then set to scrollHeight
+            e.target.style.height = '40px';
+            e.target.style.height = Math.min(e.target.scrollHeight, 150) + 'px';
+          }}
           onKeyDown={handleKeyDown}
           placeholder="Ask the tutor..."
           disabled={loading}
-          className="flex-1 px-3 h-10 rounded-md bg-white/[0.03] border border-white/10 text-text-primary text-sm focus:border-accent focus:outline-none disabled:opacity-50 transition-colors duration-150 placeholder:text-text-muted"
+          rows={1}
+          className="flex-1 px-3 py-2.5 rounded-md bg-white/[0.03] border border-white/10 text-text-primary text-sm focus:border-accent focus:outline-none disabled:opacity-50 transition-colors duration-150 placeholder:text-text-muted resize-none overflow-y-auto"
+          style={{ minHeight: '40px', maxHeight: '150px' }}
         />
         <button
           onClick={send}
           disabled={loading || !input.trim()}
-          className="rounded-md bg-accent text-white font-semibold text-sm px-5 h-10 cursor-pointer transition-all duration-150 hover:brightness-110 disabled:opacity-30 disabled:cursor-not-allowed"
+          className="rounded-md bg-accent text-white font-semibold text-sm px-5 h-10 shrink-0 cursor-pointer transition-all duration-150 hover:brightness-110 disabled:opacity-30 disabled:cursor-not-allowed"
         >
           Send
         </button>

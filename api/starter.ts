@@ -15,10 +15,25 @@ const PROMPT_TEMPLATE = (title: string, id: number, difficulty: string, tags: st
 Difficulty: ${difficulty}. Tags: ${tags}.
 
 IMPORTANT: Do NOT solve the problem. Only provide:
-1. #include <bits/stdc++.h> and using namespace std;
+1. #include <bits/stdc++.h> and #include <cassert>, using namespace std;
 2. For tree problems: define struct TreeNode with val, left, right. For linked list: define struct ListNode with val, next.
 3. class Solution with the EXACT function signature matching LeetCode, but the body must contain ONLY a comment "// Your code here" and a default return statement if needed. Do NOT write any solution logic.
-4. A main() function with 2-3 test cases that construct inputs, call the solution method, and print results with // Expected: comments.
+4. A main() function with 2-3 test cases using assert-style checks that print PASS/FAIL for each test.
+
+In main(), write test cases in this exact format:
+  Solution sol;
+  // Test 1
+  auto result1 = sol.methodName(args);
+  assert(result1 == expected1);
+  cout << "Test 1 PASSED" << endl;
+  // Test 2
+  auto result2 = sol.methodName(args);
+  assert(result2 == expected2);
+  cout << "Test 2 PASSED" << endl;
+
+For void return types or complex outputs, use if/else:
+  if (result == expected) cout << "Test 1 PASSED" << endl;
+  else cout << "Test 1 FAILED: got " << result << endl;
 
 The function body must be EMPTY — no solution logic whatsoever.
 Return ONLY the code. No explanation, no markdown fences.`;

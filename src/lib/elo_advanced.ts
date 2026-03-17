@@ -72,7 +72,7 @@ export interface RecurseProblem {
   scratchpadMetrics?: ScratchpadMetrics;
   failureMode: FailureMode;
   aiDiagnosis?: AiDiagnosis | null;
-  tutorMessages?: unknown;
+  tutorMessages?: number;
   tutorTranscript?: unknown;
 }
 
@@ -308,6 +308,17 @@ function scoreAttempt(problem: RecurseProblem, difficulty: Difficulty): number {
     const ratio = timeSpent / expectedTime;
     if (ratio < CONFIG.FAST_THRESHOLD)      score += CONFIG.FAST_BONUS;
     else if (ratio > CONFIG.SLOW_THRESHOLD) score += CONFIG.SLOW_PENALTY;
+  }
+
+  // Tutor usage penalty — more help = less independent credit
+  //  0 messages: 1.0x (no penalty)
+  //  1-2:        0.85x
+  //  3-4:        0.65x
+  //  5+:         0.45x
+  const tutorCount = typeof problem.tutorMessages === 'number' ? problem.tutorMessages : 0;
+  if (tutorCount > 0) {
+    const tutorMultiplier = tutorCount <= 2 ? 0.85 : tutorCount <= 4 ? 0.65 : 0.45;
+    score *= tutorMultiplier;
   }
 
   return Math.max(0, Math.min(1.1, score));
