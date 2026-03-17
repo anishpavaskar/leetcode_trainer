@@ -149,7 +149,13 @@ export function getStudyPlans(): StudyPlan[] {
   if (!raw) return [];
   try {
     const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed : [];
+    if (!Array.isArray(parsed)) return [];
+    // Migrate old flat plans: ensure `days` array exists
+    return parsed.map((p: StudyPlan & { days?: StudyPlan['days'] }) => ({
+      ...p,
+      days: Array.isArray(p.days) ? p.days : [],
+      problems: Array.isArray(p.problems) ? p.problems : [],
+    }));
   } catch {
     return [];
   }
@@ -168,13 +174,30 @@ export function deleteStudyPlan(planId: string): void {
   localStorage.setItem(STUDY_PLANS_KEY, JSON.stringify(plans));
 }
 
+/** Mark a problem completed in both flat list and structured days */
 export function markPlanProblemCompleted(planId: string, lcNumber: number): void {
   const plans = getStudyPlans();
   const plan = plans.find(p => p.planId === planId);
   if (!plan) return;
-  const prob = plan.problems.find(p => p.id === lcNumber);
-  if (prob) prob.completed = true;
+  // Flat list
+  const flatProb = plan.problems.find(p => p.id === lcNumber);
+  if (flatProb) flatProb.completed = true;
+  // Structured days
+  for (const day of plan.days) {
+    for (const section of day.sections) {
+      const prob = section.problems.find(p => p.id === lcNumber);
+      if (prob) prob.completed = true;
+    }
+  }
   localStorage.setItem(STUDY_PLANS_KEY, JSON.stringify(plans));
+}
+
+/** Get all problems from a plan (structured or flat) */
+export function getAllPlanProblems(plan: StudyPlan): StudyPlan['problems'] {
+  if (plan.days.length > 0) {
+    return plan.days.flatMap(d => d.sections.flatMap(s => s.problems));
+  }
+  return plan.problems;
 }
 
 /** Import data from a JSON export, merging with existing data. Returns count of new sessions and problems. */

@@ -96,15 +96,34 @@ export interface Session {
   problems: ProblemAttempt[];
 }
 
+export type PlanPriority = 'MUST DO' | 'HIGH' | 'STRETCH' | 'DRILL';
+
 export interface StudyPlanProblem {
   id: number;      // LC number
   title: string;
   completed: boolean;
+  priority: PlanPriority;
+}
+
+export interface StudyPlanSection {
+  name: string;
+  timeEstimate: string;
+  problems: StudyPlanProblem[];
+  tips: string[];
+}
+
+export interface StudyPlanDay {
+  day: number;
+  title: string;
+  sections: StudyPlanSection[];
 }
 
 export interface StudyPlan {
   planId: string;
   name: string;
   createdAt: string;
+  /** Structured days/sections. If empty, fall back to flat `problems`. */
+  days: StudyPlanDay[];
+  /** Flat list for backward compat with old plans that lack days. */
   problems: StudyPlanProblem[];
 }
