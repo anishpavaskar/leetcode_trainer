@@ -95,3 +95,16 @@ export interface Session {
   date: string;
   problems: ProblemAttempt[];
 }
+
+export interface StudyPlanProblem {
+  id: number;      // LC number
+  title: string;
+  completed: boolean;
+}
+
+export interface StudyPlan {
+  planId: string;
+  name: string;
+  createdAt: string;
+  problems: StudyPlanProblem[];
+}

@@ -1,7 +1,8 @@
-import type { Session, ProblemAttempt } from '../types';
+import type { Session, ProblemAttempt, StudyPlan } from '../types';
 
 const SESSIONS_KEY = 'leetcode-trainer-sessions';
 const SETTINGS_KEY = 'leetcode-trainer-settings';
+const STUDY_PLANS_KEY = 'recurse-study-plans';
 
 export function getSessions(): Session[] {
   const raw = localStorage.getItem(SESSIONS_KEY);
@@ -139,6 +140,41 @@ export function exportAllData(): string {
     eloSystem,
     exportedAt: new Date().toISOString(),
   }, null, 2);
+}
+
+// --- Study Plans ---
+
+export function getStudyPlans(): StudyPlan[] {
+  const raw = localStorage.getItem(STUDY_PLANS_KEY);
+  if (!raw) return [];
+  try {
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+export function saveStudyPlan(plan: StudyPlan): void {
+  const plans = getStudyPlans();
+  const idx = plans.findIndex(p => p.planId === plan.planId);
+  if (idx >= 0) plans[idx] = plan;
+  else plans.push(plan);
+  localStorage.setItem(STUDY_PLANS_KEY, JSON.stringify(plans));
+}
+
+export function deleteStudyPlan(planId: string): void {
+  const plans = getStudyPlans().filter(p => p.planId !== planId);
+  localStorage.setItem(STUDY_PLANS_KEY, JSON.stringify(plans));
+}
+
+export function markPlanProblemCompleted(planId: string, lcNumber: number): void {
+  const plans = getStudyPlans();
+  const plan = plans.find(p => p.planId === planId);
+  if (!plan) return;
+  const prob = plan.problems.find(p => p.id === lcNumber);
+  if (prob) prob.completed = true;
+  localStorage.setItem(STUDY_PLANS_KEY, JSON.stringify(plans));
 }
 
 /** Import data from a JSON export, merging with existing data. Returns count of new sessions and problems. */

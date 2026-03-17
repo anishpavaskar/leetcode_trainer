@@ -16,7 +16,10 @@ import { selectNextProblem } from './lib/problemSelector';
 import { analyzeSolution, generateProfile } from './lib/claude';
 import { EloRatingSystem, loadEloSystem, saveEloSystem } from './lib/elo';
 import { problems } from './data/problems';
+import { supabase, isSupabaseConfigured } from './lib/supabaseClient';
+import { syncToCloud, syncFromCloud, type SyncStatus } from './lib/cloudSync';
 import ApiKeySetup from './components/ApiKeySetup';
+import AuthModal from './components/AuthModal';
 import ClassifyPhase from './components/ClassifyPhase';
 import SolvePhase from './components/SolvePhase';
 import DebriefPhase from './components/DebriefPhase';
@@ -29,6 +32,7 @@ import PracticeTab from './components/PracticeTab';
 import DrillTab from './components/DrillTab';
 import RandomTab from './components/RandomTab';
 import type { LibraryProblem } from './data/libraryProblems';
+import type { User } from '@supabase/supabase-js';
 
 function generateId(): string {
   return `session-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
@@ -50,6 +54,84 @@ export default function App() {
   const [sessionMode, setSessionMode] = useState<'normal' | 'drill' | 'retry'>('normal');
   const [problemQueue, setProblemQueue] = useState<Problem[]>([]);
   const [retryInfo, setRetryInfo] = useState<{ date: string; failureMode: string } | null>(null);
+
+  // Auth state
+  const [user, setUser] = useState<User | null>(null);
+  const [showAuthModal, setShowAuthModal] = useState(false);
+  const [syncStatus, setSyncStatus] = useState<SyncStatus>('idle');
+  const [showMigrationPrompt, setShowMigrationPrompt] = useState(false);
+
+  // Listen for auth state changes
+  useEffect(() => {
+    if (!supabase) return;
+    supabase.auth.getSession().then(({ data: { session: authSession } }) => {
+      const authUser = authSession?.user ?? null;
+      setUser(authUser);
+      if (authUser) handleAuthComplete(authUser);
+    });
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, authSession) => {
+      const authUser = authSession?.user ?? null;
+      setUser(authUser);
+      if (authUser) handleAuthComplete(authUser);
+    });
+    return () => subscription.unsubscribe();
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const handleAuthComplete = async (authUser: User) => {
+    // Check if local data exists that should be migrated
+    const localSessions = getSessions();
+    if (localSessions.length > 0) {
+      // Check if user already has cloud data
+      try {
+        setSyncStatus('syncing');
+        const result = await syncFromCloud(authUser.id);
+        if (result.sessions === 0 && localSessions.length > 0) {
+          // User has no cloud data but has local data — offer migration
+          setShowMigrationPrompt(true);
+        }
+        setSyncStatus('synced');
+      } catch {
+        setSyncStatus('error');
+      }
+    } else {
+      // No local data, pull from cloud
+      try {
+        setSyncStatus('syncing');
+        await syncFromCloud(authUser.id);
+        setSyncStatus('synced');
+      } catch {
+        setSyncStatus('error');
+      }
+    }
+  };
+
+  const handleMigrateToCloud = async () => {
+    if (!user) return;
+    try {
+      setSyncStatus('syncing');
+      await syncToCloud(user.id);
+      setSyncStatus('synced');
+    } catch {
+      setSyncStatus('error');
+    }
+    setShowMigrationPrompt(false);
+  };
+
+  const handleSignOut = async () => {
+    if (!supabase) return;
+    await supabase.auth.signOut();
+    setUser(null);
+    setSyncStatus('idle');
+  };
+
+  /** Fire-and-forget cloud push after data changes */
+  const pushToCloudIfLoggedIn = useCallback(() => {
+    if (!user) return;
+    setSyncStatus('syncing');
+    syncToCloud(user.id)
+      .then(() => setSyncStatus('synced'))
+      .catch(() => setSyncStatus('error'));
+  }, [user]);
 
   // Library state
   const [libraryProblem, setLibraryProblem] = useState<LibraryProblem | null>(null);
@@ -305,6 +387,9 @@ export default function App() {
       if (allNow.length >= 3 && allNow.length % 3 === 0) {
         triggerProfileGeneration(allNow, result, setProfileError);
       }
+
+      // Sync to cloud after diagnosis
+      pushToCloudIfLoggedIn();
     } catch (err) {
       setDiagnosisError(err instanceof Error ? err.message : 'Unknown error');
 
@@ -352,6 +437,7 @@ export default function App() {
     setRetryInfo(null);
     setLastDelta(null);
     setPhase('DASHBOARD');
+    pushToCloudIfLoggedIn();
   };
 
   // Landing page — show when no API key AND no prior sessions
@@ -419,8 +505,39 @@ export default function App() {
           </div>
         )}
 
-        {/* Right: Session controls + Settings */}
-        <div className="flex items-center gap-3">
+        {/* Right: Auth + Session controls + Settings */}
+        <div className="flex items-center gap-2">
+          {/* Sync indicator */}
+          {user && syncStatus !== 'idle' && (
+            <span className={`text-[10px] tabular-nums ${
+              syncStatus === 'syncing' ? 'text-text-muted animate-pulse' :
+              syncStatus === 'synced' ? 'text-success' : 'text-failure'
+            }`}>
+              {syncStatus === 'syncing' ? 'Syncing...' : syncStatus === 'synced' ? 'Synced' : 'Sync error'}
+            </span>
+          )}
+          {/* Auth button */}
+          {isSupabaseConfigured() && (
+            user ? (
+              <div className="flex items-center gap-2">
+                <span className="text-[11px] text-text-muted truncate max-w-[120px]">{user.email}</span>
+                <button
+                  onClick={handleSignOut}
+                  className="text-[10px] text-text-muted hover:text-text-secondary cursor-pointer transition-colors"
+                >
+                  Sign out
+                </button>
+              </div>
+            ) : (
+              <button
+                onClick={() => setShowAuthModal(true)}
+                className="text-[11px] font-medium text-accent hover:underline cursor-pointer transition-colors"
+              >
+                Sign in
+              </button>
+            )
+          )}
+          <span className="w-px h-4 bg-white/10" />
           {inSession && (
             <button
               onClick={handleEndSession}
@@ -441,6 +558,33 @@ export default function App() {
           </button>
         </div>
       </header>
+
+      {/* Auth modal */}
+      {showAuthModal && (
+        <AuthModal
+          onClose={() => setShowAuthModal(false)}
+          onAuth={() => { setShowAuthModal(false); }}
+        />
+      )}
+
+      {/* Migration prompt */}
+      {showMigrationPrompt && (
+        <div className="fixed bottom-4 left-1/2 -translate-x-1/2 bg-surface border border-accent/30 rounded-lg shadow-xl px-5 py-3 z-50 flex items-center gap-4 animate-fade-in">
+          <p className="text-sm text-text-primary">We found existing data on this device. Upload to your account?</p>
+          <button
+            onClick={handleMigrateToCloud}
+            className="rounded-md bg-accent text-white font-medium text-xs px-4 py-1.5 cursor-pointer hover:brightness-110 transition-all shrink-0"
+          >
+            Upload
+          </button>
+          <button
+            onClick={() => setShowMigrationPrompt(false)}
+            className="text-xs text-text-muted hover:text-text-secondary cursor-pointer transition-colors shrink-0"
+          >
+            Skip
+          </button>
+        </div>
+      )}
 
       {/* Settings modal */}
       {showSettings && <SettingsModal onClose={() => setShowSettings(false)} />}

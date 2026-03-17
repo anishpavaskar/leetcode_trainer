@@ -11,8 +11,11 @@ interface DashboardProps {
   eloSystem: EloRatingSystem;
 }
 
-const SECTION = 'text-[11px] font-medium text-text-muted uppercase tracking-[0.05em]';
+// ─── Shared constants ────────────────────────────────────────────
+const SECTION = 'text-[11px] font-medium text-text-muted uppercase tracking-[0.05em] mb-4';
+const CARD = 'bg-surface rounded-lg p-5 border border-[rgba(240,246,252,0.06)]';
 
+// ─── Export handler ──────────────────────────────────────────────
 function handleExport() {
   const data = exportAllData();
   const blob = new Blob([data], { type: 'application/json' });
@@ -23,6 +26,21 @@ function handleExport() {
   a.click();
   URL.revokeObjectURL(url);
 }
+
+// ─── Color helpers ───────────────────────────────────────────────
+function rateColor(value: number, thresholds: [number, number] = [40, 60]): string {
+  if (value < thresholds[0]) return 'text-failure';
+  if (value <= thresholds[1]) return 'text-warning';
+  return 'text-success';
+}
+
+function deltaColor(d: number): string {
+  return d > 0 ? 'text-success' : d < 0 ? 'text-failure' : 'text-text-muted';
+}
+
+// ═══════════════════════════════════════════════════════════════════
+//  MAIN DASHBOARD
+// ═══════════════════════════════════════════════════════════════════
 
 export default function Dashboard({ eloSystem }: DashboardProps) {
   const [refreshKey, setRefreshKey] = useState(0);
@@ -75,12 +93,14 @@ export default function Dashboard({ eloSystem }: DashboardProps) {
   const confusion = fullDiag?.confusion ?? null;
   const thinking = fullDiag?.thinking ?? null;
 
+  const storageWarning = isStorageNearFull();
+
   return (
     <div className="h-full overflow-y-auto animate-fade-in">
       <div className="max-w-[1000px] mx-auto px-12 py-10 space-y-8">
 
-        {/* ═══ S1: RATING CARD (hero) ═══ */}
-        <RatingHeroCard
+        {/* ═══ S1: HERO RATING ═══ */}
+        <HeroRating
           rating={eloRating}
           trajectory={eloTrajectory}
           diagnostics={eloDiagnostics}
@@ -88,209 +108,73 @@ export default function Dashboard({ eloSystem }: DashboardProps) {
           thinking={thinking}
         />
 
-        {/* Profile is view-only — actions live in Practice/Drill/Random tabs */}
+        {/* ═══ S2: QUICK STATS ═══ */}
+        <QuickStats stats={stats} />
 
-        {/* ═══ S2: ELO LEAKS + RECOMMENDED PRACTICE (side by side) ═══ */}
-        {(eloDiagnostics?.primaryLeak || true) && (
-          <div className="grid grid-cols-2 gap-6">
-            {/* Elo Leaks */}
-            <div className="rounded-lg bg-surface p-6">
-              <div className={`${SECTION} mb-4`}>Elo Leaks</div>
-              {eloDiagnostics?.allLeaks && eloDiagnostics.allLeaks.length > 0 ? (
-                <div className="space-y-3">
-                  {eloDiagnostics.allLeaks.slice(0, 4).map(leak => (
-                    <div key={leak.mode} className="flex items-center gap-3">
-                      <span className="text-[11px] font-medium text-text-secondary bg-white/[0.04] rounded-full px-2.5 py-0.5 shrink-0 w-28 truncate text-center">{leak.mode}</span>
-                      <div className="flex-1 h-1 bg-white/[0.04] rounded-full overflow-hidden">
-                        <div
-                          className="h-full bg-failure/60 rounded-full"
-                          style={{ width: `${Math.min(100, (leak.totalEloLost / (eloDiagnostics.allLeaks[0]?.totalEloLost || 1)) * 100)}%` }}
-                        />
-                      </div>
-                      <span className="text-xs text-failure tabular-nums w-12 text-right font-medium">-{leak.totalEloLost}</span>
-                    </div>
-                  ))}
-                </div>
-              ) : (
-                <p className="text-xs text-text-muted">No significant leaks detected yet.</p>
-              )}
-            </div>
-
-            {/* Recommended Practice */}
-            <div className="rounded-lg bg-surface p-6">
-              <div className={`${SECTION} mb-4`}>Recommended Practice</div>
-              <div className="space-y-3">
-                {([
-                  ['Warmup', eloRecommended.warmup, 'text-success bg-success/10'],
-                  ['Comfortable', eloRecommended.comfortable, 'text-accent bg-accent/10'],
-                  ['Stretch', eloRecommended.stretch, 'text-warning bg-warning/10'],
-                ] as const).map(([label, range, style]) => (
-                  <div key={label} className="flex items-center justify-between">
-                    <span className={`text-[11px] font-medium rounded-full px-3 py-1 ${style}`}>{label}</span>
-                    <span className="text-xs text-text-secondary tabular-nums">{range.min} &ndash; {range.max} Elo</span>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* ═══ S3: DIAGNOSTIC PROFILE ═══ */}
-        {profile && (
-          <div className="rounded-lg bg-surface border-l-[3px] border-accent p-6 space-y-3">
-            <div className="flex items-center gap-3">
-              <div className={SECTION}>Diagnostic Profile</div>
-              {profile.confidence === 'low' && (
-                <span className="text-[10px] font-medium text-warning bg-warning/10 rounded-full px-2.5 py-0.5">
-                  Preliminary
-                </span>
-              )}
-              {profile.confidence === 'medium' && (
-                <span className="text-[10px] font-medium text-accent bg-accent/10 rounded-full px-2.5 py-0.5">
-                  {profile.problemCount} problems
-                </span>
-              )}
-            </div>
-            <p className="text-[15px] font-bold text-text-primary leading-[1.6]">{profile.primaryBottleneck}</p>
-            <p className="text-[13px] text-text-secondary leading-[1.6]">{profile.evidence}</p>
-            {profile.patternWeaknesses.length > 0 && (
-              <div className="flex gap-2 flex-wrap pt-1">
-                {profile.patternWeaknesses.map(p => (
-                  <span key={p} className="text-[11px] font-medium text-failure bg-failure/10 rounded-full px-2.5 py-0.5">{p}</span>
-                ))}
-              </div>
-            )}
-            <div className="text-[12px] text-text-muted leading-[1.6]">
-              Trajectory: <span className={
-                profile.trajectory === 'improving' ? 'text-success' :
-                profile.trajectory === 'declining' ? 'text-failure' :
-                'text-warning'
-              }>{profile.trajectory}</span> &mdash; {profile.trajectoryDetail}
-            </div>
-          </div>
-        )}
-
-        {/* What to work on next */}
-        {profile?.nextAction && (
-          <div className="rounded-lg bg-surface border-l-[3px] border-accent p-6">
-            <div className={`${SECTION} mb-2 text-accent`}>What to Work On Next</div>
-            <p className="text-sm text-text-primary leading-[1.6]">{profile.nextAction}</p>
-            {profile.improvementAreas && (
-              <p className="text-xs text-text-secondary mt-2 leading-[1.6]">{profile.improvementAreas}</p>
-            )}
-          </div>
-        )}
-
-        {/* ═══ S4: STATS ROW ═══ */}
-        <div className="grid grid-cols-5 gap-4 py-2">
-          <StatCard label="Problems" value={String(stats.total)} />
-          <StatCard
-            label="Solve Rate"
-            value={`${stats.total > 0 ? Math.round((stats.solved / stats.total) * 100) : 0}%`}
-            color={stats.solved / stats.total >= 0.5 ? 'text-success' : 'text-failure'}
-          />
-          <StatCard
-            label="Classify Acc."
-            value={`${stats.classifyAccuracy}%`}
-            color={stats.classifyAccuracy >= 50 ? 'text-success' : 'text-failure'}
-          />
-          <StatCard label="Avg Time" value={`${stats.avgTime}m`} />
-          <StatCard
-            label="Self-Sufficient"
-            value={`${stats.selfSufficiencyRate}%`}
-            color={stats.selfSufficiencyRate >= 70 ? 'text-success' : stats.selfSufficiencyRate >= 40 ? 'text-warning' : 'text-failure'}
-          />
+        {/* ═══ S3: TWO-COLUMN (Elo Leaks + AI Diagnosis) ═══ */}
+        <div className="grid grid-cols-2 gap-8">
+          <EloLeaksCard diagnostics={eloDiagnostics} />
+          <AIDiagnosisCard profile={profile} />
         </div>
 
-        {/* ═══ S5: PATTERN CLASSIFICATION ═══ */}
-        {Object.keys(classifyAccByPattern).length > 0 && (
-          <div>
-            <div className={`${SECTION} mb-4`}>Pattern Classification</div>
-            <div className="space-y-2.5">
-              {Object.entries(classifyAccByPattern)
-                .sort((a, b) => a[1].accuracy - b[1].accuracy)
-                .map(([pattern, { accuracy, correct, total }]) => (
-                  <div key={pattern} className="flex items-center gap-3">
-                    <span className="text-xs text-text-secondary w-[120px] shrink-0 truncate">{pattern}</span>
-                    <div className="flex-1 h-1 bg-white/[0.04] rounded-full overflow-hidden">
-                      <div
-                        className={`h-full rounded-full transition-all duration-300 ${
-                          accuracy === 0 ? 'bg-failure' : accuracy < 50 ? 'bg-warning' : 'bg-success'
-                        }`}
-                        style={{ width: `${Math.max(accuracy, 2)}%` }}
-                      />
-                    </div>
-                    <span className="text-xs text-text-muted w-24 text-right tabular-nums">
-                      {accuracy}% <span className="text-text-muted/60">({correct}/{total})</span>
-                    </span>
-                  </div>
-                ))}
-            </div>
-          </div>
+        {/* ═══ S4: RECOMMENDED PRACTICE ═══ */}
+        <RecommendedPractice ranges={eloRecommended} />
+
+        {/* ═══ S5: PATTERN CLASSIFICATION + CONFUSION ═══ */}
+        {(Object.keys(classifyAccByPattern).length > 0 || confusion) && (
+          <PatternSection
+            classifyAccByPattern={classifyAccByPattern}
+            confusion={confusion}
+          />
         )}
 
-        {/* ═══ S6: PATTERN CONFUSION ═══ */}
-        {confusion && confusion.total >= 5 && (
-          <PatternConfusionSection confusion={confusion} />
-        )}
-
-        {/* How You Think (thinking traces) */}
+        {/* ═══ S6: HOW YOU THINK ═══ */}
         {thinking && thinking.traces.length >= 5 && (
-          <ThinkingTraceSection thinking={thinking} />
+          <ThinkingSection thinking={thinking} />
         )}
 
-        {/* ═══ S7: SESSION HISTORY ═══ */}
+        {/* ═══ S7: RATING HISTORY ═══ */}
+        {eloTrajectory.length > 0 && (
+          <RatingHistorySection trajectory={eloTrajectory} />
+        )}
+
+        {/* ═══ S8: PROBLEM TRACES ═══ */}
+        {thinking && thinking.traces.length > 0 && (
+          <ProblemTracesSection thinking={thinking} />
+        )}
+
+        {/* ═══ S9: SESSION HISTORY ═══ */}
         {allSessions.length > 0 && (
-          <div>
-            <div className={`${SECTION} mb-4`}>Session History</div>
-            <div>
-              {[...allSessions].reverse().map((s, i) => {
-                const solved = s.problems.filter(p => p.result === 'solved').length;
-                const correct = s.problems.filter(p => p.userPattern === p.actualPattern).length;
-                const solveRate = s.problems.length > 0 ? Math.round((solved / s.problems.length) * 100) : 0;
-                const classifyRate = s.problems.length > 0 ? Math.round((correct / s.problems.length) * 100) : 0;
-                return (
-                  <div key={s.sessionId} className={`flex items-center gap-6 py-2.5 text-[12px] ${i % 2 === 1 ? 'bg-white/[0.015]' : ''}`}>
-                    <span className="text-text-muted w-24 tabular-nums">{s.date}</span>
-                    <span className="text-text-secondary">{s.problems.length} problems</span>
-                    <span className={`tabular-nums ${solveRate >= 50 ? 'text-success' : 'text-failure'}`}>
-                      {solveRate}% solved
-                    </span>
-                    <span className={`tabular-nums ${classifyRate >= 50 ? 'text-success' : 'text-failure'}`}>
-                      {classifyRate}% classified
-                    </span>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
+          <SessionHistorySection sessions={allSessions} />
         )}
 
-        {/* Storage warning */}
-        {isStorageNearFull() && (
-          <div className="rounded-lg border border-warning/30 bg-warning/5 p-4 flex items-center justify-between">
-            <span className="text-sm text-warning">Storage nearly full. Export your data to avoid losing progress.</span>
-            <button onClick={handleExport} className="rounded-md bg-warning text-white font-medium text-sm px-4 py-1.5 cursor-pointer transition-all duration-150 hover:brightness-110">
+        {/* Storage warning toast */}
+        {storageWarning && (
+          <div className="fixed bottom-6 right-6 rounded-lg border border-warning/30 bg-warning/10 backdrop-blur-sm p-4 flex items-center gap-4 z-50 shadow-lg">
+            <span className="text-sm text-warning">Storage nearly full. Export your data.</span>
+            <button onClick={handleExport} className="rounded-md bg-warning text-white font-medium text-xs px-3 py-1 cursor-pointer hover:brightness-110">
               Export
             </button>
           </div>
         )}
 
+        {/* Import message */}
         {importMsg && (
-          <div className={`text-sm ${importMsg.isError ? 'text-failure' : 'text-success'}`}>{importMsg.text}</div>
+          <div className={`text-sm text-center ${importMsg.isError ? 'text-failure' : 'text-success'}`}>{importMsg.text}</div>
         )}
 
-        {/* Data import / export */}
-        <div className="flex justify-end gap-4 pb-6">
+        {/* ═══ BOTTOM: UTILITIES ═══ */}
+        <div className="flex justify-center gap-6 pt-4 pb-8">
           <input ref={fileInputRef} type="file" accept=".json" onChange={handleImport} className="hidden" />
           <button
             onClick={() => fileInputRef.current?.click()}
-            className="rounded-md border border-white/10 text-text-secondary font-medium text-xs px-4 py-1.5 cursor-pointer transition-all duration-150 hover:bg-white/5 hover:text-text-primary"
+            className="text-xs text-text-muted hover:text-text-secondary cursor-pointer transition-colors duration-150"
           >
             Import Data
           </button>
+          <span className="text-xs text-text-muted/30">|</span>
           <button onClick={handleExport} className="text-xs text-text-muted hover:text-text-secondary cursor-pointer transition-colors duration-150">
-            Export Data (JSON)
+            Export Data
           </button>
         </div>
       </div>
@@ -298,11 +182,11 @@ export default function Dashboard({ eloSystem }: DashboardProps) {
   );
 }
 
-/* ═══════════════════════════════════════════════════════════════
-   S1: RATING HERO CARD
-   ═══════════════════════════════════════════════════════════════ */
+// ═══════════════════════════════════════════════════════════════════
+//  S1: HERO RATING
+// ═══════════════════════════════════════════════════════════════════
 
-function RatingHeroCard({
+function HeroRating({
   rating,
   trajectory,
   diagnostics,
@@ -336,12 +220,11 @@ function RatingHeroCard({
       const canvas = await buildCanvas();
       const copied = await copyRatingImage(canvas);
       setShareMsg(copied ? 'Copied!' : 'Copy failed');
-      setTimeout(() => setShareMsg(null), 2000);
     } catch {
       setShareMsg('Failed');
-      setTimeout(() => setShareMsg(null), 2000);
     } finally {
       setGenerating(false);
+      setTimeout(() => setShareMsg(null), 2000);
     }
   };
 
@@ -351,45 +234,51 @@ function RatingHeroCard({
       const canvas = await buildCanvas();
       downloadRatingImage(canvas);
       setShareMsg('Downloaded');
-      setTimeout(() => setShareMsg(null), 2000);
     } catch {
       setShareMsg('Failed');
-      setTimeout(() => setShareMsg(null), 2000);
     } finally {
       setGenerating(false);
+      setTimeout(() => setShareMsg(null), 2000);
     }
   };
 
   const progressPct = Math.max(0, Math.min(100, ((rating.rating - 800) / (2400 - 800)) * 100));
   const percentile = getPercentile(rating.rating);
-  const recentTrajectory = trajectory.slice(-8);
 
   const trendDelta = trajectory.length >= 2
     ? rating.rating - trajectory[0].rating + trajectory[0].delta
     : null;
 
+  const confidenceLabel = rating.totalAttempts <= 2
+    ? 'Preliminary' : rating.confidence === 'low'
+    ? 'Low' : rating.confidence === 'medium'
+    ? 'Medium' : 'High';
+
+  const confidenceColor = rating.totalAttempts <= 2
+    ? 'text-warning bg-warning/10' : rating.confidence === 'high'
+    ? 'text-success bg-success/10' : rating.confidence === 'medium'
+    ? 'text-accent bg-accent/10' : 'text-warning bg-warning/10';
+
   return (
-    <div className="rounded-lg bg-surface p-6 space-y-5">
-      {/* Centered rating */}
-      <div className="text-center">
-        <div className="text-[72px] font-bold tracking-tight text-accent leading-none tabular-nums">
-          {rating.rating.toLocaleString()}
-        </div>
-        <div className="flex items-center justify-center gap-2 mt-2">
-          <span className={`${SECTION}`}>Estimated Rating</span>
-          {rating.totalAttempts <= 2 && (
-            <span className="text-[10px] font-medium text-warning bg-warning/10 rounded-full px-2.5 py-0.5">Preliminary</span>
-          )}
-          {rating.totalAttempts >= 3 && rating.totalAttempts <= 4 && (
-            <span className="text-[10px] font-medium text-accent bg-accent/10 rounded-full px-2.5 py-0.5">Early Estimate</span>
-          )}
-        </div>
+    <div className="text-center space-y-4 pt-2">
+      {/* Rating number */}
+      <div className="text-[72px] font-bold tracking-tight text-accent leading-none tabular-nums">
+        {rating.rating.toLocaleString()}
+      </div>
+
+      {/* Label + confidence pill */}
+      <div className="flex items-center justify-center gap-3">
+        <span className="text-[11px] font-medium text-text-muted uppercase tracking-[0.05em]">
+          Estimated Rating
+        </span>
+        <span className={`text-[10px] font-medium rounded-full px-2.5 py-0.5 ${confidenceColor}`}>
+          {confidenceLabel}
+        </span>
       </div>
 
       {/* Progress bar */}
-      <div className="px-6 space-y-1.5">
-        {/* Percentile label positioned at user's location */}
-        <div className="relative h-4">
+      <div className="px-4 space-y-1.5">
+        <div className="relative h-5">
           <span
             className="absolute text-[11px] font-medium text-accent -translate-x-1/2 tabular-nums"
             style={{ left: `${progressPct}%` }}
@@ -397,7 +286,7 @@ function RatingHeroCard({
             {percentile}
           </span>
         </div>
-        <div className="h-1.5 bg-white/[0.04] rounded-full overflow-hidden">
+        <div className="h-2 bg-white/[0.04] rounded-full overflow-hidden">
           <div
             className="h-full bg-accent rounded-full transition-all duration-500"
             style={{ width: `${progressPct}%` }}
@@ -409,208 +298,482 @@ function RatingHeroCard({
         </div>
       </div>
 
-      {/* Stats row */}
-      <div className="flex items-center justify-center gap-8 text-[13px]">
-        <span className="text-text-muted">
-          Confidence: <span className={rating.confidence === 'high' ? 'text-success' : rating.confidence === 'medium' ? 'text-accent' : 'text-warning'}>
-            {rating.confidence.charAt(0).toUpperCase() + rating.confidence.slice(1)}
-          </span>
-          <span className="text-text-muted/60 ml-1">({rating.totalAttempts})</span>
+      {/* Confidence + attempts */}
+      <div className="text-[13px] text-text-muted">
+        Confidence: <span className={rating.confidence === 'high' ? 'text-success' : rating.confidence === 'medium' ? 'text-accent' : 'text-warning'}>
+          {confidenceLabel}
         </span>
-        <span className="text-text-muted">Solve: <span className="text-text-primary">{rating.solveRate}%</span></span>
-        <span className="text-text-muted">Clean: <span className="text-text-primary">{rating.cleanRate}%</span></span>
-        <span className="text-text-muted">Pattern Acc: <span className="text-text-primary">{rating.patternAccuracy}%</span></span>
-        {trendDelta !== null && (
-          <span className={trendDelta > 0 ? 'text-success' : trendDelta < 0 ? 'text-failure' : 'text-text-muted'}>
-            {trendDelta > 0 ? '\u25B2' : trendDelta < 0 ? '\u25BC' : '\u2192'} {trendDelta > 0 ? '+' : ''}{Math.round(trendDelta)}
-          </span>
+        <span className="text-text-muted/50"> (&plusmn;{rating.rd})</span>
+        <span className="text-text-muted/30 mx-2">|</span>
+        {rating.totalAttempts} rated problems
+      </div>
+
+      {/* Trend */}
+      {trendDelta !== null && (
+        <div className={`text-[14px] font-medium ${deltaColor(trendDelta)}`}>
+          {trendDelta > 0 ? '\u25B2' : trendDelta < 0 ? '\u25BC' : '\u2192'} {trendDelta > 0 ? '+' : ''}{Math.round(trendDelta)} since first session
+        </div>
+      )}
+
+      {/* Share buttons */}
+      <div className="flex items-center justify-center gap-4">
+        {shareMsg && <span className="text-[11px] text-success">{shareMsg}</span>}
+        <button
+          onClick={handleCopy}
+          disabled={generating}
+          className="text-[11px] text-text-muted hover:text-text-secondary cursor-pointer transition-colors disabled:opacity-40"
+        >
+          Copy Image
+        </button>
+        <span className="text-text-muted/30 text-[11px]">|</span>
+        <button
+          onClick={handleDownload}
+          disabled={generating}
+          className="text-[11px] text-text-muted hover:text-text-secondary cursor-pointer transition-colors disabled:opacity-40"
+        >
+          Download PNG
+        </button>
+      </div>
+    </div>
+  );
+}
+
+// ═══════════════════════════════════════════════════════════════════
+//  S2: QUICK STATS
+// ═══════════════════════════════════════════════════════════════════
+
+function QuickStats({ stats }: { stats: Stats }) {
+  const solveRate = stats.total > 0 ? Math.round((stats.solved / stats.total) * 100) : 0;
+
+  return (
+    <div className="border-t border-b border-[rgba(240,246,252,0.06)] py-6">
+      <div className="grid grid-cols-5 gap-4">
+        <StatCell label="Problems" value={String(stats.total)} />
+        <StatCell label="Solve Rate" value={`${solveRate}%`} color={rateColor(solveRate)} />
+        <StatCell label="Classify Acc" value={`${stats.classifyAccuracy}%`} color={rateColor(stats.classifyAccuracy)} />
+        <StatCell label="Avg Time" value={`${stats.avgTime}m`} />
+        <StatCell label="Self-Sufficient" value={`${stats.selfSufficiencyRate}%`} color={rateColor(stats.selfSufficiencyRate, [40, 70])} />
+      </div>
+    </div>
+  );
+}
+
+function StatCell({ label, value, color = 'text-text-primary' }: { label: string; value: string; color?: string }) {
+  return (
+    <div className="text-center">
+      <div className={`text-[28px] font-semibold tracking-tight tabular-nums leading-none ${color}`}>{value}</div>
+      <div className="text-[10px] text-text-muted uppercase tracking-[0.05em] mt-2">{label}</div>
+    </div>
+  );
+}
+
+// ═══════════════════════════════════════════════════════════════════
+//  S3 LEFT: ELO LEAKS
+// ═══════════════════════════════════════════════════════════════════
+
+function EloLeaksCard({ diagnostics }: { diagnostics: Diagnostics | null }) {
+  const leaks = diagnostics?.allLeaks ?? [];
+  const maxLoss = leaks[0]?.totalEloLost ?? 1;
+
+  return (
+    <div className={CARD}>
+      <div className={SECTION}>Where You Leak Elo</div>
+
+      {leaks.length > 0 ? (
+        <div className="space-y-3">
+          {leaks.slice(0, 5).map(leak => (
+            <div key={leak.mode} className="flex items-center gap-3">
+              <span className="text-[11px] font-medium text-text-secondary bg-white/[0.04] rounded-full px-2.5 py-0.5 shrink-0 w-[110px] truncate text-center">
+                {leak.mode}
+              </span>
+              <div className="flex-1 h-1 bg-white/[0.04] rounded-full overflow-hidden">
+                <div
+                  className="h-full bg-failure/60 rounded-full"
+                  style={{ width: `${Math.min(100, (leak.totalEloLost / maxLoss) * 100)}%` }}
+                />
+              </div>
+              <span className="text-xs text-failure tabular-nums w-[90px] text-right font-medium shrink-0">
+                -{leak.totalEloLost} Elo ({leak.count}x)
+              </span>
+            </div>
+          ))}
+        </div>
+      ) : (
+        <p className="text-xs text-text-muted">No leaks detected yet.</p>
+      )}
+
+      {/* Biggest loss / win */}
+      {diagnostics && (diagnostics.biggestLosses.length > 0 || diagnostics.biggestWins.length > 0) && (
+        <div className="mt-4 pt-4 border-t border-[rgba(240,246,252,0.06)] space-y-1.5">
+          {diagnostics.biggestLosses[0] && (
+            <div className="text-[12px] text-text-muted">
+              Biggest loss: <span className="text-text-secondary">#{diagnostics.biggestLosses[0].problemId} {diagnostics.biggestLosses[0].title}</span>
+              <span className="text-failure ml-1">({diagnostics.biggestLosses[0].delta > 0 ? '+' : ''}{diagnostics.biggestLosses[0].delta})</span>
+            </div>
+          )}
+          {diagnostics.biggestWins[0] && (
+            <div className="text-[12px] text-text-muted">
+              Biggest win: <span className="text-text-secondary">#{diagnostics.biggestWins[0].problemId} {diagnostics.biggestWins[0].title}</span>
+              <span className="text-success ml-1">(+{diagnostics.biggestWins[0].delta})</span>
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ═══════════════════════════════════════════════════════════════════
+//  S3 RIGHT: AI DIAGNOSIS
+// ═══════════════════════════════════════════════════════════════════
+
+function AIDiagnosisCard({ profile }: { profile: ReturnType<typeof getDiagnosticProfile> }) {
+  if (!profile) {
+    return (
+      <div className={`${CARD} border-l-[3px] border-l-accent`}>
+        <div className={SECTION}>AI Diagnosis</div>
+        <p className="text-xs text-text-muted">Complete more problems to unlock AI diagnosis.</p>
+      </div>
+    );
+  }
+
+  const trajColor = profile.trajectory === 'improving' ? 'bg-success' : profile.trajectory === 'declining' ? 'bg-failure' : 'bg-warning';
+  const trajText = profile.trajectory === 'improving' ? 'text-success' : profile.trajectory === 'declining' ? 'text-failure' : 'text-warning';
+
+  return (
+    <div className={`${CARD} border-l-[3px] border-l-accent`}>
+      <div className={SECTION}>AI Diagnosis</div>
+
+      <p className="text-[14px] font-semibold text-text-primary leading-[1.5] mb-2">
+        {profile.primaryBottleneck}
+      </p>
+      <p className="text-[13px] text-text-secondary leading-[1.6] mb-3">
+        {profile.evidence}
+      </p>
+
+      {profile.patternWeaknesses.length > 0 && (
+        <div className="flex gap-2 flex-wrap mb-3">
+          {profile.patternWeaknesses.map(p => (
+            <span key={p} className="text-[11px] font-medium text-failure bg-failure/10 rounded-full px-2.5 py-0.5">{p}</span>
+          ))}
+        </div>
+      )}
+
+      <div className="flex items-center gap-2 text-[12px] text-text-muted mb-3">
+        <span className={`w-2 h-2 rounded-full ${trajColor} shrink-0`} />
+        <span className={trajText}>{profile.trajectory}</span>
+        <span className="text-text-muted/60">&mdash; {profile.trajectoryDetail}</span>
+      </div>
+
+      {profile.nextAction && (
+        <p className="text-[13px] text-text-secondary italic pt-3 border-t border-[rgba(240,246,252,0.06)]">
+          {profile.nextAction}
+        </p>
+      )}
+    </div>
+  );
+}
+
+// ═══════════════════════════════════════════════════════════════════
+//  S4: RECOMMENDED PRACTICE
+// ═══════════════════════════════════════════════════════════════════
+
+function RecommendedPractice({ ranges }: { ranges: ReturnType<typeof EloRatingSystem.prototype.getRecommendedRange> }) {
+  return (
+    <div>
+      <div className={SECTION}>Recommended Practice</div>
+      <div className="flex items-center justify-center gap-2">
+        <span className="text-[12px] font-medium text-success border border-success/30 rounded-full px-4 py-1.5 tabular-nums">
+          Warmup {ranges.warmup.min}&ndash;{ranges.warmup.max}
+        </span>
+        <span className="text-[12px] font-medium text-white bg-accent rounded-full px-4 py-1.5 tabular-nums">
+          Comfortable {ranges.comfortable.min}&ndash;{ranges.comfortable.max}
+        </span>
+        <span className="text-[12px] font-medium text-warning border border-warning/30 rounded-full px-4 py-1.5 tabular-nums">
+          Stretch {ranges.stretch.min}&ndash;{ranges.stretch.max}
+        </span>
+      </div>
+    </div>
+  );
+}
+
+// ═══════════════════════════════════════════════════════════════════
+//  S5: PATTERN CLASSIFICATION + CONFUSION
+// ═══════════════════════════════════════════════════════════════════
+
+function PatternSection({
+  classifyAccByPattern,
+  confusion,
+}: {
+  classifyAccByPattern: Record<string, { accuracy: number; correct: number; total: number }>;
+  confusion: ConfusionMatrix | null;
+}) {
+  const hasPatterns = Object.keys(classifyAccByPattern).length > 0;
+  const hasConfusion = confusion && confusion.total >= 5;
+
+  return (
+    <div className={CARD}>
+      <div className={`grid gap-8 ${hasPatterns && hasConfusion ? 'grid-cols-[55%_45%]' : ''}`}>
+        {/* LEFT: Pattern bars */}
+        {hasPatterns && (
+          <div>
+            <div className={SECTION}>Pattern Classification</div>
+            <div className="space-y-2.5">
+              {Object.entries(classifyAccByPattern)
+                .sort((a, b) => a[1].accuracy - b[1].accuracy)
+                .map(([pattern, { accuracy, correct, total }]) => {
+                  const barColor = accuracy === 0 ? 'bg-failure'
+                    : accuracy < 50 ? 'bg-warning'
+                    : accuracy < 100 ? 'bg-accent'
+                    : 'bg-success';
+                  return (
+                    <div key={pattern} className="flex items-center gap-3">
+                      <span className="text-xs text-text-secondary w-[110px] shrink-0 truncate">{pattern}</span>
+                      <div className="flex-1 h-1 bg-white/[0.04] rounded-full overflow-hidden">
+                        <div
+                          className={`h-full rounded-full transition-all duration-300 ${barColor}`}
+                          style={{ width: `${Math.max(accuracy, 2)}%` }}
+                        />
+                      </div>
+                      <span className="text-xs text-text-muted w-[60px] text-right tabular-nums shrink-0">
+                        {correct}/{total}
+                      </span>
+                    </div>
+                  );
+                })}
+            </div>
+          </div>
+        )}
+
+        {/* RIGHT: Confusion data */}
+        {hasConfusion && (
+          <div className={hasPatterns ? 'border-l border-[rgba(240,246,252,0.06)] pl-8' : ''}>
+            <div className="flex items-baseline gap-2 mb-4">
+              <span className="text-[11px] font-medium text-text-muted uppercase tracking-[0.05em]">Confusion</span>
+              <span className="text-[10px] text-text-muted tabular-nums">
+                Accuracy: {Math.round(confusion!.accuracy * 100)}% ({confusion!.correct}/{confusion!.total})
+              </span>
+            </div>
+
+            {/* Top confusions */}
+            {confusion!.topConfusions.length > 0 && (
+              <div className="space-y-2.5 mb-4">
+                {confusion!.topConfusions.slice(0, 5).map((c, i) => (
+                  <div key={i} className="flex items-center gap-2 text-xs">
+                    <span className="font-medium text-failure bg-failure/10 rounded-full px-2 py-0.5 shrink-0">{c.guessed}</span>
+                    <span className="text-text-muted">&rarr;</span>
+                    <span className="font-medium text-accent bg-accent/10 rounded-full px-2 py-0.5 shrink-0">{c.actual}</span>
+                    <span className="text-text-muted tabular-nums">({c.count}x)</span>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {/* Blind spots */}
+            {confusion!.blindSpots.length > 0 && (
+              <div className="border-t border-[rgba(240,246,252,0.06)] pt-3 mb-3">
+                <div className="text-[10px] font-medium text-failure uppercase tracking-wider mb-2">Blind Spots</div>
+                <div className="space-y-1.5">
+                  {confusion!.blindSpots.slice(0, 3).map((bs, i) => {
+                    const missRate = Math.round(bs.missRate * 100);
+                    return (
+                      <div key={i} className="text-xs text-text-secondary">
+                        You miss <span className={`font-medium ${missRate > 50 ? 'text-failure' : 'text-text-primary'}`}>{bs.actual}</span>{' '}
+                        {missRate}% of the time
+                        <span className="text-text-muted/60"> (seen {bs.totalSeen}, missed {Math.round(bs.missRate * bs.totalSeen)})</span>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            {/* Strong patterns */}
+            {confusion!.strongPatterns.length > 0 && (
+              <div className="border-t border-[rgba(240,246,252,0.06)] pt-3">
+                <div className="text-[10px] font-medium text-success uppercase tracking-wider mb-2">Strong</div>
+                <div className="flex gap-2 flex-wrap items-center">
+                  {confusion!.strongPatterns.map(p => (
+                    <span key={p} className="text-[11px] font-medium text-success bg-success/10 rounded-full px-2.5 py-0.5">{p}</span>
+                  ))}
+                  <span className="text-[10px] text-text-muted">(never misidentified)</span>
+                </div>
+              </div>
+            )}
+          </div>
         )}
       </div>
+    </div>
+  );
+}
 
-      {/* Trajectory mini chart */}
-      {recentTrajectory.length >= 2 && (
-        <div className="pt-3 border-t border-white/[0.04]">
-          <div className="flex items-center justify-between mb-2">
-            <div className={SECTION}>Rating Trajectory</div>
-            <div className="flex items-center gap-2">
-              {shareMsg && <span className="text-[11px] text-success">{shareMsg}</span>}
-              <button
-                onClick={handleCopy}
-                disabled={generating}
-                className="text-[10px] text-text-muted hover:text-text-secondary cursor-pointer transition-colors disabled:opacity-40"
-              >
-                {generating ? '...' : 'Copy Image'}
-              </button>
-              <button
-                onClick={handleDownload}
-                disabled={generating}
-                className="text-[10px] text-text-muted hover:text-text-secondary cursor-pointer transition-colors disabled:opacity-40"
-              >
-                Download PNG
-              </button>
+// ═══════════════════════════════════════════════════════════════════
+//  S6: HOW YOU THINK
+// ═══════════════════════════════════════════════════════════════════
+
+function ThinkingSection({ thinking }: { thinking: ThinkingTraceAnalysis }) {
+  const [expanded, setExpanded] = useState(true);
+  const { aggregate, behavioralProfile } = thinking;
+
+  return (
+    <div className={CARD}>
+      <button
+        onClick={() => setExpanded(!expanded)}
+        className="w-full flex items-center gap-2 cursor-pointer"
+      >
+        <span className="text-[11px] font-medium text-text-muted uppercase tracking-[0.05em]">How You Think</span>
+        <span className="text-[10px] text-text-muted ml-auto">{expanded ? '\u25BC' : '\u25B6'}</span>
+      </button>
+
+      {expanded && (
+        <div className="mt-4 space-y-5">
+          {/* Mini stats */}
+          <div className="grid grid-cols-4 gap-4">
+            <MiniStat
+              label="Planning"
+              value={`${aggregate.planningRate}%`}
+              color={aggregate.planningRate < 50 ? 'text-failure' : aggregate.planningRate > 70 ? 'text-success' : 'text-warning'}
+            />
+            <MiniStat
+              label="Pseudocode"
+              value={`${aggregate.pseudocodeRate}%`}
+              color={aggregate.pseudocodeRate >= 30 ? 'text-success' : 'text-warning'}
+            />
+            <MiniStat
+              label="Rush Rate"
+              value={`${aggregate.rushRate}%`}
+              color={aggregate.rushRate > 20 ? 'text-failure' : aggregate.rushRate < 10 ? 'text-success' : 'text-warning'}
+            />
+            <MiniStat
+              label="Pattern Acc"
+              value={`${aggregate.patternAccuracy}%`}
+              color={aggregate.patternAccuracy < 50 ? 'text-failure' : aggregate.patternAccuracy > 70 ? 'text-success' : 'text-warning'}
+              suffix={aggregate.closeAccuracy > aggregate.patternAccuracy
+                ? ` (${aggregate.closeAccuracy}% close)` : undefined}
+            />
+          </div>
+
+          {/* Behavioral insights */}
+          {behavioralProfile.length > 0 && (
+            <div className="space-y-2">
+              {behavioralProfile.map((insight, i) => {
+                const dotColor = insight.includes('bottleneck') || insight.includes('skip') || insight.includes('rarely') || insight.includes('never') || insight.includes('rush')
+                  ? 'bg-failure'
+                  : insight.includes('strong') || insight.includes('consistently plan')
+                  ? 'bg-success'
+                  : 'bg-warning';
+                return (
+                  <div key={i} className="flex items-start gap-2.5">
+                    <span className={`w-2 h-2 rounded-full mt-1.5 shrink-0 ${dotColor}`} />
+                    <span className="text-[13px] text-text-secondary leading-[1.6]">{insight}</span>
+                  </div>
+                );
+              })}
             </div>
-          </div>
-          <div className="flex items-end gap-1 h-10">
-            {recentTrajectory.map((pt, i) => {
-              const min = Math.min(...recentTrajectory.map(p => p.rating));
-              const max = Math.max(...recentTrajectory.map(p => p.rating));
-              const range = max - min || 1;
-              const height = 8 + ((pt.rating - min) / range) * 32;
-              return (
-                <div key={i} className="flex flex-col items-center gap-0.5 flex-1" title={`#${pt.attempt}: ${pt.title} (${pt.delta > 0 ? '+' : ''}${pt.delta})`}>
-                  <div
-                    className={`w-full rounded-sm transition-all duration-300 ${pt.delta >= 0 ? 'bg-success/60' : 'bg-failure/60'}`}
-                    style={{ height: `${height}px` }}
-                  />
-                  <span className="text-[9px] text-text-muted tabular-nums">{pt.rating}</span>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      )}
-    </div>
-  );
-}
-
-/* ═══════════════════════════════════════════════════════════════ */
-
-function EmptyState() {
-  return (
-    <div className="h-full flex items-center justify-center animate-fade-in">
-      <div className="text-center max-w-md">
-        <div className="text-[72px] font-bold tracking-tight text-text-muted elo-pulse leading-none mb-4">???</div>
-        <h2 className="text-3xl font-semibold tracking-tight text-text-primary mb-3">RECURSE</h2>
-        <p className="text-sm text-text-secondary leading-relaxed">
-          Complete a problem to get your rating. Use the Practice, Drill, or Random tabs to start.
-        </p>
-      </div>
-    </div>
-  );
-}
-
-/* ═══════════════════════════════════════════════════════════════
-   PATTERN CONFUSION
-   ═══════════════════════════════════════════════════════════════ */
-
-function PatternConfusionSection({ confusion }: { confusion: ConfusionMatrix }) {
-  return (
-    <div>
-      <div className="flex items-center gap-3 mb-4">
-        <div className={SECTION}>Pattern Confusion</div>
-        <span className="text-[10px] text-text-muted tabular-nums">
-          Overall accuracy: {Math.round(confusion.accuracy * 100)}% ({confusion.correct}/{confusion.total})
-        </span>
-      </div>
-
-      {confusion.topConfusions.length > 0 && (
-        <div className="space-y-2 mb-4">
-          {confusion.topConfusions.slice(0, 6).map((c, i) => (
-            <div key={i} className="flex items-center gap-2 text-sm">
-              <span className="text-[11px] font-medium text-failure bg-failure/10 rounded-full px-2.5 py-0.5 shrink-0">{c.guessed}</span>
-              <span className="text-text-muted text-xs">&rarr; was actually</span>
-              <span className="text-[11px] font-medium text-accent bg-accent/10 rounded-full px-2.5 py-0.5 shrink-0">{c.actual}</span>
-              <span className="text-[11px] text-text-muted tabular-nums">({c.count}x)</span>
-              <span className="text-[10px] text-text-muted truncate ml-auto">{c.problems.join(', ')}</span>
-            </div>
-          ))}
-        </div>
-      )}
-
-      {confusion.blindSpots.length > 0 && (
-        <div className="mb-4">
-          <div className="text-[10px] font-medium text-failure uppercase tracking-wider mb-2">Blind Spots</div>
-          <div className="space-y-1">
-            {confusion.blindSpots.slice(0, 3).map((bs, i) => (
-              <div key={i} className="text-xs text-text-secondary">
-                You miss <span className="font-medium text-failure">{bs.actual}</span>{' '}
-                {Math.round(bs.missRate * 100)}% of the time
-                <span className="text-text-muted"> (seen {bs.totalSeen}, missed {Math.round(bs.missRate * bs.totalSeen)})</span>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {confusion.strongPatterns.length > 0 && (
-        <div>
-          <div className="text-[10px] font-medium text-success uppercase tracking-wider mb-2">Strong</div>
-          <div className="flex gap-2 flex-wrap">
-            {confusion.strongPatterns.map(p => (
-              <span key={p} className="text-[11px] font-medium text-success bg-success/10 rounded-full px-2.5 py-0.5">{p}</span>
-            ))}
-            <span className="text-[10px] text-text-muted self-center">(never misidentified)</span>
-          </div>
-        </div>
-      )}
-    </div>
-  );
-}
-
-/* ═══════════════════════════════════════════════════════════════
-   THINKING TRACES
-   ═══════════════════════════════════════════════════════════════ */
-
-function ThinkingTraceSection({ thinking }: { thinking: ThinkingTraceAnalysis }) {
-  const [expandedTrace, setExpandedTrace] = useState<string | null>(null);
-  const { aggregate, behavioralProfile, traces } = thinking;
-
-  return (
-    <div>
-      <div className={`${SECTION} mb-4`}>How You Think</div>
-
-      <div className="flex gap-6 mb-4 text-xs">
-        <span className="text-text-muted">
-          Planning: <span className={`font-medium ${aggregate.planningRate >= 60 ? 'text-success' : aggregate.planningRate >= 30 ? 'text-warning' : 'text-failure'}`}>
-            {aggregate.planningRate}%
-          </span>
-        </span>
-        <span className="text-text-muted">
-          Pseudocode: <span className={`font-medium ${aggregate.pseudocodeRate >= 30 ? 'text-success' : 'text-warning'}`}>
-            {aggregate.pseudocodeRate}%
-          </span>
-        </span>
-        <span className="text-text-muted">
-          Rush rate: <span className={`font-medium ${aggregate.rushRate <= 20 ? 'text-success' : aggregate.rushRate <= 40 ? 'text-warning' : 'text-failure'}`}>
-            {aggregate.rushRate}%
-          </span>
-        </span>
-        <span className="text-text-muted">
-          Pattern acc: <span className="font-medium text-text-primary">{aggregate.patternAccuracy}%</span>
-          {aggregate.closeAccuracy > aggregate.patternAccuracy && (
-            <span className="text-text-muted/60"> ({aggregate.closeAccuracy}% close)</span>
           )}
-        </span>
-      </div>
-
-      {behavioralProfile.length > 0 && (
-        <div className="space-y-2 mb-4">
-          {behavioralProfile.map((insight, i) => (
-            <div key={i} className="flex items-start gap-2 text-sm text-text-secondary">
-              <span className="text-accent mt-0.5 shrink-0">&#x2022;</span>
-              <span className="leading-relaxed">{insight}</span>
-            </div>
-          ))}
         </div>
       )}
+    </div>
+  );
+}
 
-      {traces.length > 0 && (
-        <div className="space-y-1">
-          <div className="text-[10px] font-medium text-text-muted uppercase tracking-wider mb-2">Problem Traces</div>
-          {traces.slice(-10).reverse().map(trace => (
+function MiniStat({ label, value, color, suffix }: { label: string; value: string; color: string; suffix?: string }) {
+  return (
+    <div className="text-center">
+      <div className={`text-[20px] font-semibold tabular-nums leading-none ${color}`}>{value}</div>
+      <div className="text-[10px] text-text-muted uppercase tracking-[0.05em] mt-1.5">
+        {label}
+        {suffix && <span className="text-text-muted/60 normal-case tracking-normal">{suffix}</span>}
+      </div>
+    </div>
+  );
+}
+
+// ═══════════════════════════════════════════════════════════════════
+//  S7: RATING HISTORY
+// ═══════════════════════════════════════════════════════════════════
+
+function RatingHistorySection({ trajectory }: { trajectory: TrajectoryPoint[] }) {
+  const [showAll, setShowAll] = useState(false);
+  const items = showAll ? [...trajectory].reverse() : [...trajectory].reverse().slice(0, 10);
+
+  const resultPill = (r: string) => {
+    const color = r === 'solved' ? 'text-success bg-success/10' : r === 'partial' ? 'text-warning bg-warning/10' : 'text-failure bg-failure/10';
+    return <span className={`text-[10px] font-medium rounded-full px-2 py-0.5 ${color}`}>{r}</span>;
+  };
+
+  return (
+    <div className={CARD}>
+      <div className={SECTION}>Rating History</div>
+      <div>
+        {items.map((pt, i) => (
+          <div
+            key={pt.attempt}
+            className={`flex items-center gap-4 py-1.5 px-2 rounded text-[13px] transition-colors hover:bg-white/[0.02] ${
+              i % 2 === 1 ? 'bg-white/[0.01]' : ''
+            }`}
+          >
+            <span className="text-text-primary truncate flex-1 min-w-0">
+              <span className="text-text-muted">#{pt.problemId}</span> {pt.title}
+            </span>
+            <span className="text-[11px] font-medium text-text-muted bg-white/[0.04] rounded-full px-2 py-0.5 tabular-nums shrink-0">
+              ~{pt.problemElo}
+            </span>
+            {resultPill(pt.result)}
+            <span className={`text-xs tabular-nums w-12 text-right font-medium shrink-0 ${deltaColor(pt.delta)}`}>
+              {pt.delta > 0 ? '+' : ''}{pt.delta}
+            </span>
+          </div>
+        ))}
+      </div>
+      {trajectory.length > 10 && !showAll && (
+        <button
+          onClick={() => setShowAll(true)}
+          className="text-[11px] text-accent hover:underline cursor-pointer mt-3"
+        >
+          Show all ({trajectory.length})
+        </button>
+      )}
+    </div>
+  );
+}
+
+// ═══════════════════════════════════════════════════════════════════
+//  S8: PROBLEM TRACES
+// ═══════════════════════════════════════════════════════════════════
+
+function ProblemTracesSection({ thinking }: { thinking: ThinkingTraceAnalysis }) {
+  const [expanded, setExpanded] = useState(false);
+  const [expandedTrace, setExpandedTrace] = useState<string | null>(null);
+  const traces = thinking.traces;
+
+  return (
+    <div className={CARD}>
+      <button
+        onClick={() => setExpanded(!expanded)}
+        className="w-full flex items-center gap-2 cursor-pointer"
+      >
+        <span className="text-[11px] font-medium text-text-muted uppercase tracking-[0.05em]">Problem Traces</span>
+        <span className="text-[11px] text-text-muted/60 ml-1">{traces.length} traced</span>
+        <span className="text-[10px] text-text-muted ml-auto">{expanded ? '\u25BC' : '\u25B6'}</span>
+      </button>
+
+      {expanded && (
+        <div className="mt-4 max-h-[400px] overflow-y-auto">
+          {[...traces].reverse().map(trace => (
             <div key={trace.problemId}>
               <button
                 onClick={() => setExpandedTrace(expandedTrace === trace.problemId ? null : trace.problemId)}
-                className="w-full flex items-center gap-3 py-1.5 text-xs text-text-secondary hover:text-text-primary cursor-pointer transition-colors"
+                className="w-full flex items-center gap-3 py-1.5 px-2 rounded text-xs text-text-secondary hover:bg-white/[0.02] cursor-pointer transition-colors"
               >
-                <span className="text-[10px] text-text-muted">{expandedTrace === trace.problemId ? '\u25BC' : '\u25B6'}</span>
-                <span className="truncate flex-1 text-left">{trace.title}</span>
-                <span className={`text-[10px] font-medium rounded-full px-2 py-0.5 ${
+                <span className="text-[10px] text-text-muted shrink-0">{expandedTrace === trace.problemId ? '\u25BC' : '\u25B6'}</span>
+                <span className="truncate flex-1 text-left text-[13px] text-text-primary">{trace.title}</span>
+                <span className={`text-[10px] font-medium rounded-full px-2 py-0.5 shrink-0 ${
                   trace.result === 'solved' ? 'text-success bg-success/10' : 'text-failure bg-failure/10'
                 }`}>
                   {trace.result}
                 </span>
-                <span className="text-[10px] text-text-muted truncate max-w-[200px]">{trace.summary}</span>
+                <span className="text-[12px] text-text-muted truncate max-w-[200px] shrink-0">{trace.summary}</span>
               </button>
               {expandedTrace === trace.problemId && (
                 <ThinkingTimeline trace={trace} />
@@ -631,7 +794,7 @@ function ThinkingTimeline({ trace }: { trace: ThinkingTrace }) {
   };
 
   return (
-    <div className="ml-6 pl-4 border-l border-white/[0.06] py-2 space-y-2">
+    <div className="ml-8 pl-4 border-l border-white/[0.06] py-2 space-y-2">
       <div className="text-[10px] text-text-muted mb-1">{trace.summary}</div>
       {trace.steps.map((step, i) => (
         <div key={i} className="flex items-start gap-2">
@@ -644,7 +807,7 @@ function ThinkingTimeline({ trace }: { trace: ThinkingTrace }) {
       ))}
       {trace.failurePoint && (
         <div className="flex items-start gap-2 mt-1 px-2 py-1 rounded bg-failure/5">
-          <span className="text-[10px] text-failure font-medium">Critical failure:</span>
+          <span className="text-[10px] text-failure font-medium shrink-0">Critical failure:</span>
           <span className="text-[10px] text-text-secondary">{trace.failurePoint.description}</span>
         </div>
       )}
@@ -652,9 +815,79 @@ function ThinkingTimeline({ trace }: { trace: ThinkingTrace }) {
   );
 }
 
-/* ═══════════════════════════════════════════════════════════════
-   UTILITY
-   ═══════════════════════════════════════════════════════════════ */
+// ═══════════════════════════════════════════════════════════════════
+//  S9: SESSION HISTORY
+// ═══════════════════════════════════════════════════════════════════
+
+function SessionHistorySection({ sessions }: { sessions: { sessionId: string; date: string; problems: ProblemAttempt[] }[] }) {
+  const [expanded, setExpanded] = useState(false);
+  const reversed = [...sessions].reverse();
+  const items = expanded ? reversed : reversed.slice(0, 3);
+
+  return (
+    <div className={CARD}>
+      <button
+        onClick={() => setExpanded(!expanded)}
+        className="w-full flex items-center gap-2 cursor-pointer mb-4"
+      >
+        <span className="text-[11px] font-medium text-text-muted uppercase tracking-[0.05em]">Session History</span>
+        <span className="text-[10px] text-text-muted ml-auto">{expanded ? '\u25BC' : '\u25B6'}</span>
+      </button>
+
+      <div>
+        {items.map((s, i) => {
+          const solved = s.problems.filter(p => p.result === 'solved').length;
+          const correct = s.problems.filter(p => p.userPattern === p.actualPattern).length;
+          const solveRate = s.problems.length > 0 ? Math.round((solved / s.problems.length) * 100) : 0;
+          const classifyRate = s.problems.length > 0 ? Math.round((correct / s.problems.length) * 100) : 0;
+          return (
+            <div key={s.sessionId} className={`flex items-center gap-6 py-1.5 px-2 rounded text-[12px] ${i % 2 === 1 ? 'bg-white/[0.015]' : ''}`}>
+              <span className="text-text-muted w-24 tabular-nums font-mono">{s.date}</span>
+              <span className="text-text-secondary">{s.problems.length} problems</span>
+              <span className={`tabular-nums ${rateColor(solveRate, [30, 70])}`}>
+                {solveRate}% solved
+              </span>
+              <span className={`tabular-nums ${rateColor(classifyRate, [30, 70])}`}>
+                {classifyRate}% classified
+              </span>
+            </div>
+          );
+        })}
+      </div>
+
+      {sessions.length > 3 && !expanded && (
+        <button
+          onClick={() => setExpanded(true)}
+          className="text-[11px] text-accent hover:underline cursor-pointer mt-3"
+        >
+          Show all ({sessions.length})
+        </button>
+      )}
+    </div>
+  );
+}
+
+// ═══════════════════════════════════════════════════════════════════
+//  EMPTY STATE
+// ═══════════════════════════════════════════════════════════════════
+
+function EmptyState() {
+  return (
+    <div className="h-full flex items-center justify-center animate-fade-in">
+      <div className="text-center max-w-md">
+        <div className="text-[72px] font-bold tracking-tight text-text-muted/30 leading-none mb-4">&mdash;</div>
+        <h2 className="text-2xl font-semibold tracking-tight text-text-primary mb-3">RECURSE</h2>
+        <p className="text-sm text-text-secondary leading-relaxed">
+          Complete a problem to get started. Use the Practice, Drill, or Random tabs above.
+        </p>
+      </div>
+    </div>
+  );
+}
+
+// ═══════════════════════════════════════════════════════════════════
+//  UTILITY FUNCTIONS
+// ═══════════════════════════════════════════════════════════════════
 
 interface Stats {
   total: number;
@@ -701,13 +934,4 @@ function computeClassifyAccuracy(attempts: ProblemAttempt[]): Record<string, { a
     result[pattern] = { accuracy: Math.round((correct / total) * 100), correct, total };
   }
   return result;
-}
-
-function StatCard({ label, value, color = 'text-text-primary' }: { label: string; value: string; color?: string }) {
-  return (
-    <div className="text-center">
-      <div className={`text-[32px] font-semibold tracking-tight tabular-nums ${color}`}>{value}</div>
-      <div className="text-[10px] text-text-muted uppercase tracking-[0.05em] mt-1">{label}</div>
-    </div>
-  );
 }

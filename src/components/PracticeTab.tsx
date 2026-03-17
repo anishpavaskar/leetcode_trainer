@@ -1,8 +1,8 @@
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
-import type { Problem, PatternType } from '../types';
+import type { Problem, PatternType, StudyPlan } from '../types';
 import { loadLibraryProblems } from '../data/libraryProblems';
 import type { LibraryProblem } from '../data/libraryProblems';
-import { getSessions } from '../lib/storage';
+import { getSessions, getStudyPlans, saveStudyPlan, deleteStudyPlan, markPlanProblemCompleted } from '../lib/storage';
 
 const PAGE_SIZE = 50;
 const MAX_SELECTED = 10;
@@ -39,6 +39,23 @@ export default function PracticeTab({ curatedProblems, onStartSession, onSolveSt
   const [sortAsc, setSortAsc] = useState(true);
   const [page, setPage] = useState(0);
 
+  // Import modal state
+  const [showImportModal, setShowImportModal] = useState(false);
+  const [importText, setImportText] = useState('');
+  const [importLoading, setImportLoading] = useState(false);
+  const [importError, setImportError] = useState<string | null>(null);
+  const [importPreview, setImportPreview] = useState<{ id: number; title: string; matched: boolean }[] | null>(null);
+  const [importPlanName, setImportPlanName] = useState('');
+
+  // Study plans
+  const [studyPlans, setStudyPlans] = useState<StudyPlan[]>(() => getStudyPlans());
+  const [activePlanId, setActivePlanId] = useState<string | null>(() => {
+    const plans = getStudyPlans();
+    return plans.length > 0 ? plans[0].planId : null;
+  });
+
+  const activePlan = useMemo(() => studyPlans.find(p => p.planId === activePlanId) ?? null, [studyPlans, activePlanId]);
+
   // Solved problem IDs
   const solvedIds = useMemo(() => {
     const sessions = getSessions();
@@ -53,6 +70,21 @@ export default function PracticeTab({ curatedProblems, onStartSession, onSolveSt
     }
     return ids;
   }, []);
+
+  // Sync plan completion from solved history
+  useEffect(() => {
+    if (studyPlans.length === 0 || solvedIds.size === 0) return;
+    let changed = false;
+    for (const plan of studyPlans) {
+      for (const prob of plan.problems) {
+        if (!prob.completed && solvedIds.has(prob.id)) {
+          markPlanProblemCompleted(plan.planId, prob.id);
+          changed = true;
+        }
+      }
+    }
+    if (changed) setStudyPlans(getStudyPlans());
+  }, [solvedIds]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Curated problems by LC number for quick lookup
   const curatedMap = useMemo(() => {
@@ -158,6 +190,109 @@ export default function PracticeTab({ curatedProblems, onStartSession, onSolveSt
     if (queue.length > 0) onStartSession(queue, 'normal');
   };
 
+  // --- Import List handlers ---
+  const handleParseList = async () => {
+    if (!importText.trim()) return;
+    setImportLoading(true);
+    setImportError(null);
+    setImportPreview(null);
+    try {
+      const resp = await fetch('/api/parse-list', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text: importText }),
+      });
+      if (!resp.ok) {
+        const err = await resp.json();
+        throw new Error(err.error || 'Parse failed');
+      }
+      const { problems } = await resp.json();
+      // Match against library
+      const libMap = new Map(allProblems.map(p => [p.id, p]));
+      const preview = (problems as { id: number; title: string }[]).map(p => ({
+        id: p.id,
+        title: p.title,
+        matched: libMap.has(p.id),
+      }));
+      setImportPreview(preview);
+      if (!importPlanName) {
+        setImportPlanName(`Plan ${studyPlans.length + 1}`);
+      }
+    } catch (err) {
+      setImportError(err instanceof Error ? err.message : 'Failed to parse list');
+    } finally {
+      setImportLoading(false);
+    }
+  };
+
+  const handleSavePlan = () => {
+    if (!importPreview || importPreview.length === 0) return;
+    const matched = importPreview.filter(p => p.matched);
+    if (matched.length === 0) return;
+    const plan: StudyPlan = {
+      planId: `plan-${Date.now()}`,
+      name: importPlanName.trim() || `Plan ${studyPlans.length + 1}`,
+      createdAt: new Date().toISOString(),
+      problems: matched.map(p => ({ id: p.id, title: p.title, completed: false })),
+    };
+    saveStudyPlan(plan);
+    setStudyPlans(getStudyPlans());
+    setActivePlanId(plan.planId);
+    // Reset modal
+    setShowImportModal(false);
+    setImportText('');
+    setImportPreview(null);
+    setImportPlanName('');
+    setImportError(null);
+  };
+
+  const handleDeletePlan = (planId: string) => {
+    deleteStudyPlan(planId);
+    const updated = getStudyPlans();
+    setStudyPlans(updated);
+    if (activePlanId === planId) {
+      setActivePlanId(updated.length > 0 ? updated[0].planId : null);
+    }
+  };
+
+  const handleStartFromPlan = (count: number) => {
+    if (!activePlan) return;
+    const incomplete = activePlan.problems.filter(p => !p.completed);
+    const batch = incomplete.slice(0, count);
+    if (batch.length === 0) return;
+    const libMap = new Map(allProblems.map(p => [p.id, p]));
+    const queue: Problem[] = [];
+    for (const bp of batch) {
+      const lib = libMap.get(bp.id);
+      const curated = curatedMap.get(bp.id);
+      if (curated) {
+        queue.push(curated);
+      } else if (lib) {
+        queue.push({
+          id: `lc-${bp.id}`,
+          title: bp.title,
+          lcNumber: bp.id,
+          url: `https://leetcode.com/problems/${lib.slug}/`,
+          slug: lib.slug,
+          description: '',
+          constraints: '',
+          pattern: 'Hashmap' as PatternType,
+          tier: 1,
+          difficulty: lib.difficulty,
+          optimalComplexity: { time: '', space: '' },
+          optimalApproach: '',
+          elo: lib.elo,
+        });
+      }
+    }
+    if (queue.length > 0) onStartSession(queue, 'normal');
+  };
+
+  const handleSolvePlanProblem = (lcNumber: number) => {
+    const lib = allProblems.find(p => p.id === lcNumber);
+    if (lib) onSolveStandalone(lib);
+  };
+
   if (loading) {
     return (
       <div className="h-full flex items-center justify-center">
@@ -176,6 +311,184 @@ export default function PracticeTab({ curatedProblems, onStartSession, onSolveSt
 
   return (
     <div className="h-full flex flex-col animate-fade-in">
+      {/* Study Plan bar + Import button */}
+      <div className="px-5 py-2.5 border-b border-border bg-surface shrink-0">
+        <div className="flex items-center justify-between mb-2">
+          <div className="flex items-center gap-2">
+            {studyPlans.length > 0 && (
+              <select
+                value={activePlanId ?? ''}
+                onChange={e => setActivePlanId(e.target.value || null)}
+                className="text-xs h-7 rounded-md bg-white/[0.03] border border-white/10 text-text-primary px-2 cursor-pointer focus:outline-none focus:border-accent"
+              >
+                {studyPlans.map(p => {
+                  const done = p.problems.filter(pr => pr.completed).length;
+                  return <option key={p.planId} value={p.planId}>{p.name} ({done}/{p.problems.length})</option>;
+                })}
+              </select>
+            )}
+          </div>
+          <button
+            onClick={() => setShowImportModal(true)}
+            className="inline-flex items-center gap-1.5 rounded-md border border-accent/30 text-accent font-medium text-xs px-3 py-1.5 cursor-pointer transition-all duration-150 hover:bg-accent/5"
+          >
+            + Import List
+          </button>
+        </div>
+
+        {/* Active plan progress */}
+        {activePlan && (() => {
+          const done = activePlan.problems.filter(p => p.completed).length;
+          const total = activePlan.problems.length;
+          const pct = total > 0 ? Math.round((done / total) * 100) : 0;
+          const remaining = total - done;
+          return (
+            <div>
+              <div className="flex items-center gap-3 mb-1.5">
+                <div className="flex-1 h-1.5 bg-white/[0.06] rounded-full overflow-hidden">
+                  <div className="h-full bg-accent rounded-full transition-all duration-300" style={{ width: `${pct}%` }} />
+                </div>
+                <span className="text-[10px] text-text-muted tabular-nums shrink-0">{done}/{total} ({pct}%)</span>
+              </div>
+              <div className="flex items-center gap-2">
+                {remaining > 0 && (
+                  <>
+                    <button
+                      onClick={() => handleStartFromPlan(3)}
+                      className="text-[11px] font-medium text-accent hover:underline cursor-pointer"
+                    >
+                      Start next 3
+                    </button>
+                    <span className="text-white/10">|</span>
+                    <button
+                      onClick={() => handleStartFromPlan(1)}
+                      className="text-[11px] font-medium text-accent hover:underline cursor-pointer"
+                    >
+                      Start next 1
+                    </button>
+                  </>
+                )}
+                {remaining === 0 && <span className="text-[11px] text-success font-medium">Plan complete!</span>}
+                <span className="flex-1" />
+                <button
+                  onClick={() => handleDeletePlan(activePlan.planId)}
+                  className="text-[10px] text-text-muted hover:text-failure cursor-pointer transition-colors"
+                >
+                  Delete plan
+                </button>
+              </div>
+
+              {/* Scrollable problem list */}
+              <div className="mt-2 max-h-32 overflow-y-auto space-y-0.5">
+                {activePlan.problems.map(p => (
+                  <div key={p.id} className="flex items-center gap-2 px-2 py-1 rounded text-xs">
+                    <span className={`shrink-0 ${p.completed ? 'text-success' : 'text-text-muted'}`}>
+                      {p.completed ? '\u2713' : '\u25CB'}
+                    </span>
+                    <span className="text-text-muted tabular-nums shrink-0">#{p.id}</span>
+                    <button
+                      onClick={() => handleSolvePlanProblem(p.id)}
+                      className={`truncate text-left cursor-pointer transition-colors ${p.completed ? 'text-text-muted line-through' : 'text-text-primary hover:text-accent'}`}
+                    >
+                      {p.title}
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </div>
+          );
+        })()}
+      </div>
+
+      {/* Import Modal */}
+      {showImportModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm animate-fade-in">
+          <div className="bg-surface border border-white/10 rounded-xl shadow-2xl w-full max-w-lg mx-4 max-h-[80vh] flex flex-col">
+            <div className="flex items-center justify-between px-5 py-4 border-b border-white/5">
+              <h3 className="text-base font-semibold text-text-primary">Import Problem List</h3>
+              <button
+                onClick={() => { setShowImportModal(false); setImportPreview(null); setImportError(null); }}
+                className="text-text-muted hover:text-text-primary cursor-pointer text-lg transition-colors"
+              >&times;</button>
+            </div>
+
+            <div className="px-5 py-4 overflow-y-auto flex-1">
+              {!importPreview ? (
+                <>
+                  <p className="text-xs text-text-secondary mb-3">
+                    Paste any list of LeetCode problems — numbered list, table, blog post, comma-separated, anything. AI will parse it.
+                  </p>
+                  <textarea
+                    value={importText}
+                    onChange={e => setImportText(e.target.value)}
+                    placeholder={"1. Two Sum\n2. Add Two Numbers\n3. Longest Substring Without Repeating Characters\n\n...or paste from any format"}
+                    rows={8}
+                    className="w-full px-3 py-2 rounded-md bg-white/[0.03] border border-white/10 text-text-primary text-sm focus:border-accent focus:outline-none resize-none font-mono"
+                  />
+                  {importError && <p className="text-xs text-failure mt-2">{importError}</p>}
+                </>
+              ) : (
+                <>
+                  <div className="mb-3">
+                    <label className="text-[11px] font-medium text-text-muted uppercase tracking-wider mb-1.5 block">Plan name</label>
+                    <input
+                      type="text"
+                      value={importPlanName}
+                      onChange={e => setImportPlanName(e.target.value)}
+                      className="w-full px-3 py-2 rounded-md bg-white/[0.03] border border-white/10 text-text-primary text-sm focus:border-accent focus:outline-none"
+                      placeholder="My Study Plan"
+                    />
+                  </div>
+                  <label className="text-[11px] font-medium text-text-muted uppercase tracking-wider mb-1.5 block">
+                    Found {importPreview.length} problems ({importPreview.filter(p => p.matched).length} in library)
+                  </label>
+                  <div className="space-y-1 max-h-48 overflow-y-auto">
+                    {importPreview.map(p => (
+                      <div key={p.id} className={`flex items-center gap-2 px-2.5 py-1.5 rounded text-xs ${p.matched ? 'bg-white/[0.03]' : 'bg-failure/5 opacity-60'}`}>
+                        <span className="text-text-muted tabular-nums shrink-0">#{p.id}</span>
+                        <span className={p.matched ? 'text-text-primary' : 'text-text-muted line-through'}>{p.title}</span>
+                        {!p.matched && <span className="text-failure text-[10px] ml-auto shrink-0">Not found</span>}
+                      </div>
+                    ))}
+                  </div>
+                  {importPreview.filter(p => !p.matched).length > 0 && (
+                    <p className="text-[10px] text-text-muted mt-2">Problems not in library will be skipped.</p>
+                  )}
+                </>
+              )}
+            </div>
+
+            <div className="flex items-center justify-end gap-3 px-5 py-3 border-t border-white/5">
+              {!importPreview ? (
+                <button
+                  onClick={handleParseList}
+                  disabled={importLoading || !importText.trim()}
+                  className="rounded-md bg-accent text-white font-medium text-sm px-5 py-2 cursor-pointer transition-all duration-150 hover:brightness-110 disabled:opacity-30 disabled:cursor-not-allowed"
+                >
+                  {importLoading ? 'Parsing...' : 'Parse List'}
+                </button>
+              ) : (
+                <>
+                  <button
+                    onClick={() => { setImportPreview(null); }}
+                    className="rounded-md border border-white/10 text-text-secondary font-medium text-sm px-4 py-2 cursor-pointer transition-all duration-150 hover:bg-white/5"
+                  >
+                    Back
+                  </button>
+                  <button
+                    onClick={handleSavePlan}
+                    disabled={importPreview.filter(p => p.matched).length === 0}
+                    className="rounded-md bg-accent text-white font-medium text-sm px-5 py-2 cursor-pointer transition-all duration-150 hover:brightness-110 disabled:opacity-30 disabled:cursor-not-allowed"
+                  >
+                    Save Plan ({importPreview.filter(p => p.matched).length} problems)
+                  </button>
+                </>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Selected pills */}
       {selected.size > 0 && (
         <div className="px-5 py-2.5 border-b border-border bg-surface shrink-0">
