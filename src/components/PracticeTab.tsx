@@ -366,7 +366,6 @@ export default function PracticeTab({ curatedProblems, onStartSession, onSolveSt
           onSave={handleSavePlan}
           onBack={() => setImportPreview(null)}
           onClose={closeModal}
-          libraryMap={libraryMap}
         />
       )}
 
@@ -687,7 +686,6 @@ function ImportPlanModal({
   importPreview,
   importPlanName, setImportPlanName,
   onParse, onSave, onBack, onClose,
-  libraryMap,
 }: {
   importText: string;
   setImportText: (v: string) => void;
@@ -700,7 +698,6 @@ function ImportPlanModal({
   onSave: () => void;
   onBack: () => void;
   onClose: () => void;
-  libraryMap: Map<number, LibraryProblem>;
 }) {
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm animate-fade-in">
