@@ -126,7 +126,7 @@ export default function DiagnosisPhase({
   return (
     <div className="h-full overflow-y-auto p-10 animate-fade-in">
       <div className="max-w-2xl mx-auto space-y-10">
-        <h2 className="text-2xl font-semibold tracking-tight text-text-primary">Diagnosis</h2>
+        <h2 className="text-2xl font-bold tracking-tight text-text-primary" style={{ fontFamily: 'var(--font-display)' }}>Diagnosis</h2>
         {(problemElo || ratingDelta != null) && (
           <div className="flex items-center gap-4 text-xs text-text-muted">
             {problemElo && (
@@ -144,7 +144,7 @@ export default function DiagnosisPhase({
 
         {/* Pattern check */}
         <div className="flex items-center gap-4">
-          <span className="text-[11px] font-medium text-text-muted uppercase tracking-wider">Pattern:</span>
+          <span className="text-[12px] font-medium text-text-secondary uppercase tracking-wider">Pattern:</span>
           <span className="text-sm font-medium text-text-primary">
             {diagnosis.correctPattern}
           </span>
@@ -169,7 +169,7 @@ export default function DiagnosisPhase({
 
         {/* Approach assessment */}
         <div>
-          <h3 className="text-[11px] font-medium text-text-muted mb-2 uppercase tracking-wider">
+          <h3 className="text-[12px] font-medium text-text-secondary mb-2 uppercase tracking-wider">
             Approach Assessment
           </h3>
           <p className="text-sm text-text-primary leading-relaxed">
@@ -180,7 +180,7 @@ export default function DiagnosisPhase({
         {/* Code issues */}
         {diagnosis.codeIssues.length > 0 && (
           <div>
-            <h3 className="text-[11px] font-medium text-text-muted mb-2 uppercase tracking-wider">
+            <h3 className="text-[12px] font-medium text-text-secondary mb-2 uppercase tracking-wider">
               Code Issues
             </h3>
             <ul className="space-y-1.5">
@@ -197,7 +197,7 @@ export default function DiagnosisPhase({
         {/* Code diff */}
         {showDiff && (
           <div>
-            <h3 className="text-[11px] font-medium text-text-muted mb-2 uppercase tracking-wider">
+            <h3 className="text-[12px] font-medium text-text-secondary mb-2 uppercase tracking-wider">
               Your Code vs Fix
             </h3>
             <div className="flex rounded-lg border border-white/6 overflow-hidden" ref={diffContainerRef}>
@@ -226,8 +226,8 @@ export default function DiagnosisPhase({
         )}
 
         {/* Key lesson */}
-        <div className="border-l-2 border-accent pl-4">
-          <h3 className="text-[11px] font-medium text-text-muted mb-1 uppercase tracking-wider">
+        <div className="border-l-3 border-accent pl-4">
+          <h3 className="text-[12px] font-medium text-text-secondary mb-1 uppercase tracking-wider">
             Key Lesson
           </h3>
           <p className="text-sm text-accent font-medium">
@@ -237,7 +237,7 @@ export default function DiagnosisPhase({
 
         {/* Optimal approach */}
         <div>
-          <h3 className="text-[11px] font-medium text-text-muted mb-2 uppercase tracking-wider">
+          <h3 className="text-[12px] font-medium text-text-secondary mb-2 uppercase tracking-wider">
             Optimal Approach
           </h3>
           <p className="text-sm text-text-primary leading-relaxed">
@@ -283,7 +283,7 @@ function ThinkingTraceDisplay({ attempt, problemElo }: { attempt: ProblemAttempt
 
   return (
     <div>
-      <h3 className="text-[11px] font-medium text-text-muted mb-3 uppercase tracking-wider">
+      <h3 className="text-[12px] font-medium text-text-secondary mb-3 uppercase tracking-wider">
         Your Thinking Trace
       </h3>
       <div className="text-xs text-text-secondary mb-3">{trace.summary}</div>

@@ -22,7 +22,7 @@ export default function ApiKeySetup({ onComplete, onFreeTrial }: ApiKeySetupProp
   return (
     <div className="h-full flex items-center justify-center bg-bg animate-fade-in">
       <div className="w-full max-w-sm p-8">
-        <h1 className="text-3xl font-semibold tracking-tight text-accent mb-2">
+        <h1 className="text-3xl font-extrabold tracking-tight mb-2" style={{ fontFamily: 'var(--font-display)', background: 'linear-gradient(135deg, #58a6ff, #388bfd)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
           RECURSE
         </h1>
         <p className="text-sm text-text-secondary mb-8 leading-relaxed">

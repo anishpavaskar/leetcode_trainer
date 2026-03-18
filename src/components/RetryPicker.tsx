@@ -37,13 +37,13 @@ export default function RetryPicker({ failures, onSelect, onCancel }: RetryPicke
     return (
       <div className="h-full flex items-center justify-center animate-fade-in">
         <div className="text-center max-w-sm">
-          <h2 className="text-2xl font-semibold tracking-tight text-text-primary mb-3">No failures to retry</h2>
+          <h2 className="text-2xl font-bold tracking-tight text-text-primary mb-3" style={{ fontFamily: 'var(--font-display)' }}>No failures to retry</h2>
           <p className="text-sm text-text-secondary leading-relaxed mb-8">
             All past problems were solved cleanly, or you haven't attempted enough yet.
           </p>
           <button
             onClick={onCancel}
-            className="rounded-md border border-white/10 text-zinc-300 font-medium text-sm px-5 py-2.5 transition-all duration-150 hover:bg-white/5 cursor-pointer"
+            className="rounded-md border border-white/10 text-text-secondary font-medium text-sm px-5 py-2.5 transition-all duration-150 hover:bg-white/5 cursor-pointer"
           >
             Back
           </button>
@@ -56,11 +56,11 @@ export default function RetryPicker({ failures, onSelect, onCancel }: RetryPicke
     <div className="h-full flex flex-col p-8 animate-fade-in">
       <div className="max-w-2xl mx-auto w-full flex flex-col flex-1 min-h-0">
         <div className="flex items-center justify-between mb-6">
-          <h2 className="text-2xl font-semibold tracking-tight text-text-primary">Retry Failures</h2>
+          <h2 className="text-2xl font-bold tracking-tight text-text-primary" style={{ fontFamily: 'var(--font-display)' }}>Retry Failures</h2>
           <div className="flex gap-3">
             <button
               onClick={selectAll}
-              className="rounded-md border border-white/10 text-zinc-300 font-medium text-xs px-3 py-1.5 transition-all duration-150 hover:bg-white/5 cursor-pointer"
+              className="rounded-md border border-white/10 text-text-secondary font-medium text-xs px-3 py-1.5 transition-all duration-150 hover:bg-white/5 cursor-pointer"
             >
               Select all ({uniqueFailures.length})
             </button>

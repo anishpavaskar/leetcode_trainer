@@ -11,7 +11,7 @@ import type {
   FailureMode,
 } from './types';
 import { computeScratchpadMetrics } from './lib/scratchpadMetrics';
-import { hasApiKey as checkHasApiKey, saveSession, getRecentSessions, getAllAttempts, saveDiagnosticProfile, getSessions, incrementFreeTrial, isFreeTrialExhausted } from './lib/storage';
+import { hasApiKey as checkHasApiKey, saveSession, getRecentSessions, getAllAttempts, saveDiagnosticProfile, getSessions, incrementFreeTrial, isFreeTrialExhausted, markPlanProblemCompleted } from './lib/storage';
 import { selectNextProblem } from './lib/problemSelector';
 import { analyzeSolution, generateProfile } from './lib/claude';
 import { EloRatingSystem, loadEloSystem, saveEloSystem } from './lib/elo';
@@ -54,6 +54,9 @@ export default function App() {
   const [sessionMode, setSessionMode] = useState<'normal' | 'drill' | 'retry'>('normal');
   const [problemQueue, setProblemQueue] = useState<Problem[]>([]);
   const [retryInfo, setRetryInfo] = useState<{ date: string; failureMode: string } | null>(null);
+
+  // Plan session context — set when session is started from a study plan
+  const [planContext, setPlanContext] = useState<{ planId: string; planName: string } | null>(null);
 
   // Auth state
   const [user, setUser] = useState<User | null>(null);
@@ -190,7 +193,7 @@ export default function App() {
     setRetryInfo(null);
   };
 
-  const startSessionWith = (queue: Problem[], mode: 'normal' | 'drill' | 'retry') => {
+  const startSessionWith = (queue: Problem[], mode: 'normal' | 'drill' | 'retry', plan?: { planId: string; planName: string }) => {
     const newSession: Session = {
       sessionId: generateId(),
       date: new Date().toISOString().split('T')[0],
@@ -202,6 +205,7 @@ export default function App() {
     setProblemQueue(queue.slice(1));
     setCurrentProblem(queue[0]);
     setProblemIndex(1);
+    setPlanContext(plan ?? null);
     resetProblemState();
     setPhase('CLASSIFY');
   };
@@ -220,6 +224,7 @@ export default function App() {
       setProblemQueue([]);
       setRetryInfo(null);
       setLastDelta(null);
+      setPlanContext(null);
       setPhase('DASHBOARD');
       return;
     }
@@ -388,6 +393,12 @@ export default function App() {
         triggerProfileGeneration(allNow, result, setProfileError);
       }
 
+      // Mark plan problem completed if this is a study plan session
+      if (planContext && currentProblem) {
+        const lcNum = currentProblem.lcNumber;
+        if (lcNum) markPlanProblemCompleted(planContext.planId, lcNum);
+      }
+
       // Sync to cloud after diagnosis
       pushToCloudIfLoggedIn();
     } catch (err) {
@@ -436,6 +447,7 @@ export default function App() {
     setProblemQueue([]);
     setRetryInfo(null);
     setLastDelta(null);
+    setPlanContext(null);
     setPhase('DASHBOARD');
     pushToCloudIfLoggedIn();
   };
@@ -466,9 +478,9 @@ export default function App() {
   return (
     <div className="h-screen flex flex-col bg-bg">
       {/* Header */}
-      <header className="flex items-center justify-between px-6 h-14 border-b border-border shrink-0">
+      <header className="flex items-center justify-between px-6 h-14 border-b border-border shrink-0 bg-bg/80 backdrop-blur-sm" style={{ boxShadow: '0 1px 3px rgba(0,0,0,0.2)' }}>
         {/* Left: Logo */}
-        <button onClick={() => { if (!inSession) setPhase('DASHBOARD'); }} className="text-[16px] font-semibold tracking-[0.05em] text-accent cursor-pointer hover:brightness-110 transition-all duration-150">RECURSE</button>
+        <button onClick={() => { if (!inSession) setPhase('DASHBOARD'); }} className="text-[16px] font-bold tracking-[0.08em] text-accent cursor-pointer hover:text-accent-hover transition-all duration-150" style={{ fontFamily: 'var(--font-display)' }}>RECURSE</button>
 
         {/* Center: Navigation tabs (only when not in session) */}
         {!inSession ? (
@@ -487,12 +499,12 @@ export default function App() {
                 <button
                   key={target}
                   onClick={() => setPhase(target as AppPhase)}
-                  className={`relative text-[14px] font-medium cursor-pointer transition-colors duration-150 pb-0.5 ${
-                    isActive ? 'text-accent' : 'text-text-secondary hover:text-text-primary'
+                  className={`relative text-[14px] font-medium cursor-pointer transition-all duration-150 rounded-md px-3 py-1 ${
+                    isActive ? 'text-accent bg-accent/[0.08]' : 'text-text-secondary hover:text-text-primary hover:bg-white/[0.03]'
                   }`}
                 >
                   {label}
-                  {isActive && <span className="absolute bottom-[-16px] left-0 right-0 h-[2px] bg-accent rounded-full" />}
+                  {isActive && <span className="absolute bottom-[-12px] left-2 right-2 h-[2.5px] bg-accent rounded-full" />}
                 </button>
               );
             })}
@@ -501,6 +513,7 @@ export default function App() {
           <div className="flex items-center gap-3 text-xs text-text-secondary">
             {session && <span className="text-text-muted">{session.date}</span>}
             {sessionMode === 'drill' && <span className="text-[11px] font-medium bg-warning/10 text-warning rounded-full px-2.5 py-0.5">DRILL</span>}
+            {planContext && <span className="text-[11px] font-medium bg-accent/10 text-accent rounded-full px-2.5 py-0.5">{planContext.planName}</span>}
             {session && <span>Problem {problemIndex}{sessionTarget ? ` / ${sessionTarget}` : ''}</span>}
           </div>
         )}
@@ -597,10 +610,29 @@ export default function App() {
         {phase === 'PRACTICE' && (
           <PracticeTab
             curatedProblems={problems}
-            onStartSession={(queue, mode) => startSessionWith(queue, mode)}
+            onStartSession={(queue, mode, plan) => startSessionWith(queue, mode, plan)}
             onSolveStandalone={(problem: LibraryProblem) => {
               setLibraryProblem(problem);
               setPhase('LIBRARY_SOLVE');
+            }}
+            onStudySingle={(lib: LibraryProblem, plan?) => {
+              const curated = problems.find(p => p.lcNumber === lib.id);
+              const problem: Problem = curated ?? {
+                id: `lc-${lib.id}`,
+                title: lib.title,
+                lcNumber: lib.id,
+                url: `https://leetcode.com/problems/${lib.slug}/`,
+                slug: lib.slug,
+                description: '',
+                constraints: '',
+                pattern: 'Hashmap' as PatternType,
+                tier: 1,
+                difficulty: lib.difficulty,
+                optimalComplexity: { time: '', space: '' },
+                optimalApproach: '',
+                elo: lib.elo,
+              };
+              startSessionWith([problem], 'normal', plan);
             }}
           />
         )}

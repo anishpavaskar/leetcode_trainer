@@ -12,8 +12,8 @@ interface DashboardProps {
 }
 
 // ─── Shared constants ────────────────────────────────────────────
-const SECTION = 'text-[11px] font-medium text-text-muted uppercase tracking-[0.05em] mb-5';
-const CARD = 'bg-surface rounded-lg p-6 border border-[rgba(240,246,252,0.06)]';
+const SECTION = 'text-[12px] font-medium text-text-secondary uppercase tracking-[0.06em] mb-4';
+const CARD = 'bg-surface rounded-lg p-6 border border-[rgba(240,246,252,0.06)] card-elevated';
 
 // ─── Export handler ──────────────────────────────────────────────
 function handleExport() {
@@ -96,8 +96,8 @@ export default function Dashboard({ eloSystem }: DashboardProps) {
   const storageWarning = isStorageNearFull();
 
   return (
-    <div className="h-full overflow-y-auto animate-fade-in">
-      <div className="w-full max-w-[1000px] mx-auto px-4 sm:px-8 md:px-12 py-12 space-y-10">
+    <div className="h-full overflow-y-auto animate-fade-in" style={{ background: 'radial-gradient(ellipse at top center, #161b22 0%, #0d1117 60%)' }}>
+      <div className="w-full max-w-[1000px] mx-auto px-4 sm:px-8 md:px-12 py-12 space-y-12 animate-stagger">
 
         {/* ═══ S1: HERO RATING ═══ */}
         <HeroRating
@@ -260,36 +260,42 @@ function HeroRating({
     ? 'text-accent bg-accent/10' : 'text-warning bg-warning/10';
 
   return (
-    <div className="text-center space-y-4 pt-2">
+    <div className="text-center space-y-5 pt-4 pb-2 relative">
+      {/* Glow behind rating */}
+      <div
+        className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[320px] h-[200px] rounded-full animate-glow pointer-events-none"
+        style={{ background: 'radial-gradient(ellipse, rgba(56,139,253,0.08) 0%, transparent 70%)' }}
+      />
+
       {/* Rating number */}
-      <div className="text-[72px] font-bold tracking-tight text-accent leading-none tabular-nums">
+      <div className="text-[72px] font-extrabold tracking-tight leading-none tabular-nums animate-hero-number relative" style={{ fontFamily: 'var(--font-display)', background: 'linear-gradient(135deg, #58a6ff, #388bfd)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
         {rating.rating.toLocaleString()}
       </div>
 
       {/* Label + confidence pill */}
-      <div className="flex items-center justify-center gap-3">
-        <span className="text-[11px] font-medium text-text-muted uppercase tracking-[0.05em]">
+      <div className="flex items-center justify-center gap-3 relative">
+        <span className="text-[12px] font-medium text-text-secondary uppercase tracking-[0.06em]">
           Estimated Rating
         </span>
-        <span className={`text-[10px] font-medium rounded-full px-2.5 py-0.5 ${confidenceColor}`}>
+        <span className={`text-[10px] font-semibold rounded-full px-2.5 py-0.5 ${confidenceColor}`}>
           {confidenceLabel}
         </span>
       </div>
 
       {/* Progress bar */}
-      <div className="px-4 space-y-1.5">
+      <div className="max-w-md mx-auto space-y-1.5 relative">
         <div className="relative h-5">
           <span
-            className="absolute text-[11px] font-medium text-accent -translate-x-1/2 tabular-nums"
+            className="absolute text-[11px] font-semibold text-accent -translate-x-1/2 tabular-nums"
             style={{ left: `${progressPct}%` }}
           >
             {percentile}
           </span>
         </div>
-        <div className="h-2 bg-white/[0.04] rounded-full overflow-hidden">
+        <div className="h-2.5 bg-white/[0.04] rounded-full overflow-hidden">
           <div
-            className="h-full bg-accent rounded-full transition-all duration-500"
-            style={{ width: `${progressPct}%` }}
+            className="h-full rounded-full transition-all duration-500 animate-bar-fill"
+            style={{ width: `${progressPct}%`, background: 'linear-gradient(90deg, #388bfd, #58a6ff)' }}
           />
         </div>
         <div className="flex justify-between text-[10px] text-text-muted tabular-nums">
@@ -299,7 +305,7 @@ function HeroRating({
       </div>
 
       {/* Confidence + attempts */}
-      <div className="text-[13px] text-text-muted">
+      <div className="text-[13px] text-text-muted relative">
         Confidence: <span className={rating.confidence === 'high' ? 'text-success' : rating.confidence === 'medium' ? 'text-accent' : 'text-warning'}>
           {confidenceLabel}
         </span>
@@ -310,18 +316,18 @@ function HeroRating({
 
       {/* Trend */}
       {trendDelta !== null && (
-        <div className={`text-[14px] font-medium ${deltaColor(trendDelta)}`}>
+        <div className={`text-[14px] font-semibold relative ${deltaColor(trendDelta)}`} style={{ fontFamily: 'var(--font-display)' }}>
           {trendDelta > 0 ? '\u25B2' : trendDelta < 0 ? '\u25BC' : '\u2192'} {trendDelta > 0 ? '+' : ''}{Math.round(trendDelta)} since first session
         </div>
       )}
 
       {/* Share buttons */}
-      <div className="flex items-center justify-center gap-4">
-        {shareMsg && <span className="text-[11px] text-success">{shareMsg}</span>}
+      <div className="flex items-center justify-center gap-4 relative">
+        {shareMsg && <span className="text-[11px] text-success font-medium">{shareMsg}</span>}
         <button
           onClick={handleCopy}
           disabled={generating}
-          className="text-[11px] text-text-muted hover:text-text-secondary cursor-pointer transition-colors disabled:opacity-40"
+          className="text-[11px] text-text-muted hover:text-accent cursor-pointer transition-colors disabled:opacity-40"
         >
           Copy Image
         </button>
@@ -329,7 +335,7 @@ function HeroRating({
         <button
           onClick={handleDownload}
           disabled={generating}
-          className="text-[11px] text-text-muted hover:text-text-secondary cursor-pointer transition-colors disabled:opacity-40"
+          className="text-[11px] text-text-muted hover:text-accent cursor-pointer transition-colors disabled:opacity-40"
         >
           Download PNG
         </button>
@@ -347,7 +353,7 @@ function QuickStats({ stats }: { stats: Stats }) {
 
   return (
     <div className="border-t border-b border-[rgba(240,246,252,0.06)] py-8">
-      <div className="grid grid-cols-3 sm:grid-cols-5 gap-4 sm:gap-8 justify-items-center">
+      <div className="grid grid-cols-3 sm:grid-cols-5 gap-4 sm:gap-0 justify-items-center">
         <StatCell label="Problems" value={String(stats.total)} />
         <StatCell label="Solve Rate" value={`${solveRate}%`} color={rateColor(solveRate)} />
         <StatCell label="Classify Acc" value={`${stats.classifyAccuracy}%`} color={rateColor(stats.classifyAccuracy)} />
@@ -361,8 +367,8 @@ function QuickStats({ stats }: { stats: Stats }) {
 function StatCell({ label, value, color = 'text-text-primary' }: { label: string; value: string; color?: string }) {
   return (
     <div className="text-center">
-      <div className={`text-[28px] font-semibold tracking-tight tabular-nums leading-[1.2] ${color}`}>{value}</div>
-      <div className="text-[11px] text-text-muted uppercase tracking-[0.05em] mt-2.5">{label}</div>
+      <div className={`text-[28px] font-bold tracking-tight tabular-nums leading-[1.2] ${color}`} style={{ fontFamily: 'var(--font-display)' }}>{value}</div>
+      <div className="text-[11px] text-text-secondary uppercase tracking-[0.06em] mt-2.5">{label}</div>
     </div>
   );
 }
@@ -382,8 +388,8 @@ function EloLeaksCard({ diagnostics }: { diagnostics: Diagnostics | null }) {
       {leaks.length > 0 ? (
         <div className="space-y-3">
           {leaks.slice(0, 5).map(leak => (
-            <div key={leak.mode} className="flex items-center gap-3">
-              <span className="text-[11px] font-medium text-text-secondary bg-white/[0.04] rounded-full px-2.5 py-0.5 shrink-0 w-[110px] truncate text-center">
+            <div key={leak.mode} className="flex items-center gap-3 min-h-[40px]">
+              <span className="text-[11px] font-medium text-text-secondary bg-white/[0.04] rounded-full px-2.5 py-0.5 shrink-0 w-[120px] truncate text-center">
                 {leak.mode}
               </span>
               <div className="flex-1 h-1 bg-white/[0.04] rounded-full overflow-hidden">
@@ -513,7 +519,7 @@ function PatternSection({
 
   return (
     <div className={CARD}>
-      <div className={`grid gap-6 md:gap-8 ${hasPatterns && hasConfusion ? 'grid-cols-1 md:grid-cols-[55%_45%]' : ''}`}>
+      <div className={`grid gap-6 md:gap-8 items-start ${hasPatterns && hasConfusion ? 'grid-cols-1 md:grid-cols-[55fr_45fr]' : ''}`}>
         {/* LEFT: Pattern bars */}
         {hasPatterns && (
           <div>
@@ -527,8 +533,8 @@ function PatternSection({
                     : accuracy < 100 ? 'bg-accent'
                     : 'bg-success';
                   return (
-                    <div key={pattern} className="flex items-center gap-3">
-                      <span className="text-xs text-text-secondary w-[110px] shrink-0 truncate">{pattern}</span>
+                    <div key={pattern} className="flex items-center gap-3 min-h-[40px]">
+                      <span className="text-xs text-text-secondary w-[120px] shrink-0 truncate">{pattern}</span>
                       <div className="flex-1 h-1 bg-white/[0.04] rounded-full overflow-hidden">
                         <div
                           className={`h-full rounded-full transition-all duration-300 ${barColor}`}
@@ -549,7 +555,7 @@ function PatternSection({
         {hasConfusion && (
           <div className={hasPatterns ? 'md:border-l border-t md:border-t-0 border-[rgba(240,246,252,0.06)] pt-6 md:pt-0 md:pl-8' : ''}>
             <div className="flex items-baseline gap-2 mb-4">
-              <span className="text-[11px] font-medium text-text-muted uppercase tracking-[0.05em]">Confusion</span>
+              <span className="text-[12px] font-medium text-text-secondary uppercase tracking-[0.05em]">Confusion</span>
               <span className="text-[10px] text-text-muted tabular-nums">
                 Accuracy: {Math.round(confusion!.accuracy * 100)}% ({confusion!.correct}/{confusion!.total})
               </span>
@@ -559,10 +565,10 @@ function PatternSection({
             {confusion!.topConfusions.length > 0 && (
               <div className="space-y-2.5 mb-4">
                 {confusion!.topConfusions.slice(0, 5).map((c, i) => (
-                  <div key={i} className="flex items-center gap-2 text-xs">
-                    <span className="font-medium text-failure bg-failure/10 rounded-full px-2 py-0.5 shrink-0 min-w-[80px] text-center truncate">{c.guessed}</span>
-                    <span className="text-text-muted shrink-0 w-4 text-center">&rarr;</span>
-                    <span className="font-medium text-accent bg-accent/10 rounded-full px-2 py-0.5 shrink-0 min-w-[80px] text-center truncate">{c.actual}</span>
+                  <div key={i} className="flex items-center gap-2 text-xs min-h-[36px]">
+                    <span className="font-medium text-failure bg-failure/10 rounded-full px-2 py-0.5 shrink-0 w-[100px] text-center truncate">{c.guessed}</span>
+                    <span className="text-text-muted shrink-0 w-5 text-center">&rarr;</span>
+                    <span className="font-medium text-accent bg-accent/10 rounded-full px-2 py-0.5 shrink-0 w-[100px] text-center truncate">{c.actual}</span>
                     <span className="text-text-muted tabular-nums shrink-0">({c.count}x)</span>
                   </div>
                 ))}
@@ -621,7 +627,7 @@ function ThinkingSection({ thinking }: { thinking: ThinkingTraceAnalysis }) {
         onClick={() => setExpanded(!expanded)}
         className="w-full flex items-center gap-2 cursor-pointer"
       >
-        <span className="text-[11px] font-medium text-text-muted uppercase tracking-[0.05em]">How You Think</span>
+        <span className="text-[12px] font-medium text-text-secondary uppercase tracking-[0.05em]">How You Think</span>
         <span className="text-[10px] text-text-muted ml-auto">{expanded ? '\u25BC' : '\u25B6'}</span>
       </button>
 
@@ -680,8 +686,8 @@ function ThinkingSection({ thinking }: { thinking: ThinkingTraceAnalysis }) {
 function MiniStat({ label, value, color, suffix }: { label: string; value: string; color: string; suffix?: string }) {
   return (
     <div className="text-center">
-      <div className={`text-[20px] font-semibold tabular-nums leading-[1.2] ${color}`}>{value}</div>
-      <div className="text-[11px] text-text-muted uppercase tracking-[0.05em] mt-2">
+      <div className={`text-[20px] font-bold tabular-nums leading-[1.2] ${color}`} style={{ fontFamily: 'var(--font-display)' }}>{value}</div>
+      <div className="text-[11px] text-text-secondary uppercase tracking-[0.06em] mt-2">
         {label}
         {suffix && <span className="text-text-muted/60 normal-case tracking-normal">{suffix}</span>}
       </div>
@@ -709,8 +715,8 @@ function RatingHistorySection({ trajectory }: { trajectory: TrajectoryPoint[] })
         {items.map((pt, i) => (
           <div
             key={pt.attempt}
-            className={`flex items-center gap-4 py-2.5 px-3 rounded text-[13px] transition-colors hover:bg-white/[0.02] ${
-              i % 2 === 1 ? 'bg-white/[0.015]' : ''
+            className={`flex items-center gap-4 py-2.5 px-3 rounded text-[13px] transition-colors hover:bg-white/[0.02] min-h-[40px] ${
+              i % 2 === 1 ? 'bg-white/[0.025]' : ''
             }`}
           >
             <span className="text-text-primary truncate flex-1 min-w-0">
@@ -753,7 +759,7 @@ function ProblemTracesSection({ thinking }: { thinking: ThinkingTraceAnalysis })
         onClick={() => setExpanded(!expanded)}
         className="w-full flex items-center gap-2 cursor-pointer"
       >
-        <span className="text-[11px] font-medium text-text-muted uppercase tracking-[0.05em]">Problem Traces</span>
+        <span className="text-[12px] font-medium text-text-secondary uppercase tracking-[0.05em]">Problem Traces</span>
         <span className="text-[11px] text-text-muted/60 ml-1">{traces.length} traced</span>
         <span className="text-[10px] text-text-muted ml-auto">{expanded ? '\u25BC' : '\u25B6'}</span>
       </button>
@@ -830,14 +836,14 @@ function SessionHistorySection({ sessions }: { sessions: { sessionId: string; da
         onClick={() => setExpanded(!expanded)}
         className="w-full flex items-center gap-2 cursor-pointer mb-4"
       >
-        <span className="text-[11px] font-medium text-text-muted uppercase tracking-[0.05em]">Session History</span>
+        <span className="text-[12px] font-medium text-text-secondary uppercase tracking-[0.05em]">Session History</span>
         <span className="text-[10px] text-text-muted ml-auto">{expanded ? '\u25BC' : '\u25B6'}</span>
       </button>
 
       <div>
-        <div className="grid grid-cols-[6rem_1fr_5rem_5.5rem] sm:grid-cols-[6rem_8rem_6rem_7rem] items-center gap-3 sm:gap-4 px-3 pb-1.5 text-[10px] text-text-muted uppercase tracking-wider">
-          <span>Date</span>
-          <span>Count</span>
+        <div className="grid grid-cols-[7rem_1fr_5rem_5.5rem] items-center gap-4 px-3 pb-1.5 text-[10px] text-text-muted uppercase tracking-wider">
+          <span className="text-left">Date</span>
+          <span className="text-left">Count</span>
           <span className="text-right">Solved</span>
           <span className="text-right">Classified</span>
         </div>
@@ -847,9 +853,9 @@ function SessionHistorySection({ sessions }: { sessions: { sessionId: string; da
           const solveRate = s.problems.length > 0 ? Math.round((solved / s.problems.length) * 100) : 0;
           const classifyRate = s.problems.length > 0 ? Math.round((correct / s.problems.length) * 100) : 0;
           return (
-            <div key={s.sessionId} className={`grid grid-cols-[6rem_1fr_5rem_5.5rem] sm:grid-cols-[6rem_8rem_6rem_7rem] items-center gap-3 sm:gap-4 py-2.5 px-3 rounded text-[13px] ${i % 2 === 1 ? 'bg-white/[0.015]' : ''}`}>
-              <span className="text-text-muted tabular-nums font-mono truncate">{s.date}</span>
-              <span className="text-text-secondary truncate">{s.problems.length} problems</span>
+            <div key={s.sessionId} className={`grid grid-cols-[7rem_1fr_5rem_5.5rem] items-center gap-4 py-2.5 px-3 rounded text-[13px] min-h-[40px] ${i % 2 === 1 ? 'bg-white/[0.025]' : ''}`}>
+              <span className="text-text-muted tabular-nums font-mono truncate text-left">{s.date}</span>
+              <span className="text-text-secondary truncate text-left">{s.problems.length} problems</span>
               <span className={`tabular-nums text-right ${rateColor(solveRate, [30, 70])}`}>
                 {solveRate}%
               </span>
@@ -879,11 +885,15 @@ function SessionHistorySection({ sessions }: { sessions: { sessionId: string; da
 
 function EmptyState() {
   return (
-    <div className="h-full flex items-center justify-center animate-fade-in">
-      <div className="text-center max-w-md">
-        <div className="text-[72px] font-bold tracking-tight text-text-muted/30 leading-none mb-4">&mdash;</div>
-        <h2 className="text-2xl font-semibold tracking-tight text-text-primary mb-3">RECURSE</h2>
-        <p className="text-sm text-text-secondary leading-relaxed">
+    <div className="h-full flex items-center justify-center animate-fade-in" style={{ background: 'radial-gradient(ellipse at center, #161b22 0%, #0d1117 60%)' }}>
+      <div className="text-center max-w-md relative">
+        <div
+          className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[300px] h-[200px] rounded-full pointer-events-none animate-glow"
+          style={{ background: 'radial-gradient(ellipse, rgba(56,139,253,0.06) 0%, transparent 70%)' }}
+        />
+        <div className="text-[72px] font-extrabold tracking-tight leading-none mb-4 relative" style={{ fontFamily: 'var(--font-display)', background: 'linear-gradient(135deg, rgba(56,139,253,0.3), rgba(56,139,253,0.1))', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>&mdash;</div>
+        <h2 className="text-2xl font-bold tracking-tight text-text-primary mb-3 relative" style={{ fontFamily: 'var(--font-display)' }}>RECURSE</h2>
+        <p className="text-sm text-text-secondary leading-relaxed relative">
           Complete a problem to get started. Use the Practice, Drill, or Random tabs above.
         </p>
       </div>

@@ -70,12 +70,12 @@ export default function RandomTab({ problems, eloSystem, onStart }: RandomTabPro
 
   return (
     <div className="w-full max-w-lg mx-auto px-4 sm:px-8 py-10 animate-fade-in">
-      <h2 className="text-xl font-semibold text-text-primary mb-1">Random Session</h2>
+      <h2 className="text-xl font-bold text-text-primary mb-1" style={{ fontFamily: 'var(--font-display)' }}>Random Session</h2>
       <p className="text-sm text-text-muted mb-8">Problems selected randomly matching your filters.</p>
 
       {/* Count pills */}
       <div className="mb-8">
-        <label className="text-[11px] font-medium text-text-muted uppercase tracking-wider mb-2 block">How many problems?</label>
+        <label className="text-[12px] font-medium text-text-secondary uppercase tracking-wider mb-2 block">How many problems?</label>
         <div className="flex gap-2">
           {[3, 5, 10].map(n => (
             <button
@@ -95,7 +95,7 @@ export default function RandomTab({ problems, eloSystem, onStart }: RandomTabPro
 
       {/* Difficulty pills */}
       <div className="mb-8">
-        <label className="text-[11px] font-medium text-text-muted uppercase tracking-wider mb-2 block">Difficulty</label>
+        <label className="text-[12px] font-medium text-text-secondary uppercase tracking-wider mb-2 block">Difficulty</label>
         <div className="flex gap-2">
           <button
             onClick={() => { setDifficulty(null); setPreview(null); }}
@@ -123,7 +123,7 @@ export default function RandomTab({ problems, eloSystem, onStart }: RandomTabPro
 
       {/* Elo range */}
       <div className="mb-8">
-        <label className="text-[11px] font-medium text-text-muted uppercase tracking-wider mb-2 block">
+        <label className="text-[12px] font-medium text-text-secondary uppercase tracking-wider mb-2 block">
           Elo Range
           <span className="normal-case text-text-muted font-normal ml-1">(your rating: ~{Math.round(eloSystem.getRating().rating)})</span>
         </label>
@@ -161,7 +161,7 @@ export default function RandomTab({ problems, eloSystem, onStart }: RandomTabPro
 
       {/* Pattern dropdown */}
       <div className="mb-10">
-        <label className="text-[11px] font-medium text-text-muted uppercase tracking-wider mb-2 block">Pattern</label>
+        <label className="text-[12px] font-medium text-text-secondary uppercase tracking-wider mb-2 block">Pattern</label>
         <select
           value={pattern ?? ''}
           onChange={e => { setPattern((e.target.value || null) as PatternType | null); setPreview(null); }}
@@ -175,7 +175,7 @@ export default function RandomTab({ problems, eloSystem, onStart }: RandomTabPro
       {/* Preview */}
       {preview && preview.length > 0 && (
         <div className="mb-8">
-          <label className="text-[11px] font-medium text-text-muted uppercase tracking-wider mb-2 block">
+          <label className="text-[12px] font-medium text-text-secondary uppercase tracking-wider mb-2 block">
             Preview ({preview.length} problems)
           </label>
           <div className="space-y-1.5">

@@ -4,6 +4,7 @@ import { loadLibraryProblems } from '../data/libraryProblems';
 import type { LibraryProblem } from '../data/libraryProblems';
 import { getSessions, getStudyPlans, saveStudyPlan, deleteStudyPlan, markPlanProblemCompleted, getAllPlanProblems } from '../lib/storage';
 import StudyPlanView from './StudyPlanView';
+import ModePickerModal from './ModePickerModal';
 
 const PAGE_SIZE = 50;
 const MAX_SELECTED = 10;
@@ -16,16 +17,22 @@ const QUICK_TAGS = [
   'Backtracking', 'BFS', 'DFS', 'Union Find', 'Trie',
 ];
 
+interface PlanContext {
+  planId: string;
+  planName: string;
+}
+
 interface PracticeTabProps {
   curatedProblems: Problem[];
-  onStartSession: (queue: Problem[], mode: 'normal' | 'drill') => void;
+  onStartSession: (queue: Problem[], mode: 'normal' | 'drill', plan?: PlanContext) => void;
   onSolveStandalone: (problem: LibraryProblem) => void;
+  onStudySingle: (problem: LibraryProblem, plan?: PlanContext) => void;
 }
 
 // ─── Priority ordering for "Start Next" ─────────────────────────
 const PRIORITY_ORDER = { 'MUST DO': 0, 'HIGH': 1, 'STRETCH': 2, 'DRILL': 3 } as const;
 
-export default function PracticeTab({ curatedProblems, onStartSession, onSolveStandalone }: PracticeTabProps) {
+export default function PracticeTab({ curatedProblems, onStartSession, onSolveStandalone, onStudySingle }: PracticeTabProps) {
   const [allProblems, setAllProblems] = useState<LibraryProblem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -53,6 +60,9 @@ export default function PracticeTab({ curatedProblems, onStartSession, onSolveSt
   const [importError, setImportError] = useState<string | null>(null);
   const [importPreview, setImportPreview] = useState<ParsedPlan | null>(null);
   const [importPlanName, setImportPlanName] = useState('');
+
+  // Mode picker modal
+  const [modePickerProblem, setModePickerProblem] = useState<LibraryProblem | null>(null);
 
   // Study plans
   const [studyPlans, setStudyPlans] = useState<StudyPlan[]>(() => getStudyPlans());
@@ -264,9 +274,11 @@ export default function PracticeTab({ curatedProblems, onStartSession, onSolveSt
   };
 
   // ─── Plan actions ───────────────────────────────────────────────
+  const planCtx = activePlan ? { planId: activePlan.planId, planName: activePlan.name } : undefined;
+
   const handleSolvePlanProblem = (lcNumber: number) => {
     const lib = allProblems.find(p => p.id === lcNumber);
-    if (lib) onSolveStandalone(lib);
+    if (lib) onStudySingle(lib, planCtx);
   };
 
   const handleStartNext = () => {
@@ -297,6 +309,16 @@ export default function PracticeTab({ curatedProblems, onStartSession, onSolveSt
   }
 
   return (
+    <>
+    {/* Mode picker modal */}
+    {modePickerProblem && (
+      <ModePickerModal
+        problem={modePickerProblem}
+        onStudy={() => { onStudySingle(modePickerProblem); setModePickerProblem(null); }}
+        onPractice={() => { onSolveStandalone(modePickerProblem); setModePickerProblem(null); }}
+        onClose={() => setModePickerProblem(null)}
+      />
+    )}
     <div className="h-full flex flex-col animate-fade-in">
       {/* Top bar: plan selector + view toggle + import */}
       <div className="px-6 py-3 border-b border-border bg-surface shrink-0">
@@ -377,7 +399,7 @@ export default function PracticeTab({ curatedProblems, onStartSession, onSolveSt
           libraryMap={libraryMap}
           curatedMap={curatedMap}
           onSolveProblem={handleSolvePlanProblem}
-          onStartSection={(queue) => onStartSession(queue, 'normal')}
+          onStartSection={(queue) => onStartSession(queue, 'normal', planCtx)}
           onStartNext={handleStartNext}
           onDeletePlan={() => handleDeletePlan(activePlan.planId)}
         />
@@ -495,7 +517,7 @@ export default function PracticeTab({ curatedProblems, onStartSession, onSolveSt
                       <td className="py-3 px-3 text-text-muted tabular-nums">{p.id}</td>
                       <td className="py-3 px-3">
                         <button
-                          onClick={() => onSolveStandalone(p)}
+                          onClick={() => setModePickerProblem(p)}
                           className="text-text-primary hover:text-accent cursor-pointer transition-colors duration-150 text-left"
                         >
                           {p.title}
@@ -535,7 +557,7 @@ export default function PracticeTab({ curatedProblems, onStartSession, onSolveSt
                           <span className="text-[10px] font-medium text-success">Solved</span>
                         ) : (
                           <button
-                            onClick={() => onSolveStandalone(p)}
+                            onClick={() => setModePickerProblem(p)}
                             className="text-[10px] font-medium text-accent opacity-0 group-hover:opacity-100 cursor-pointer transition-opacity duration-150"
                           >
                             Solve &rarr;
@@ -581,6 +603,7 @@ export default function PracticeTab({ curatedProblems, onStartSession, onSolveSt
         </>
       )}
     </div>
+    </>
   );
 }
 
@@ -729,7 +752,7 @@ function ImportPlanModal({
             <>
               {/* Plan name */}
               <div className="mb-4">
-                <label className="text-[11px] font-medium text-text-muted uppercase tracking-wider mb-1.5 block">Plan name</label>
+                <label className="text-[12px] font-medium text-text-secondary uppercase tracking-wider mb-1.5 block">Plan name</label>
                 <input
                   type="text"
                   value={importPlanName}

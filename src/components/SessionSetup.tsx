@@ -143,7 +143,7 @@ function RandomMode({
 
       {/* Count */}
       <div className="mb-6">
-        <label className="text-[11px] font-medium text-text-muted uppercase tracking-wider mb-2 block">How many problems?</label>
+        <label className="text-[12px] font-medium text-text-secondary uppercase tracking-wider mb-2 block">How many problems?</label>
         <div className="flex gap-2">
           {[3, 5, 10].map(n => (
             <button
@@ -163,7 +163,7 @@ function RandomMode({
 
       {/* Elo range */}
       <div className="mb-6">
-        <label className="text-[11px] font-medium text-text-muted uppercase tracking-wider mb-2 block">
+        <label className="text-[12px] font-medium text-text-secondary uppercase tracking-wider mb-2 block">
           Elo Range
           <span className="normal-case text-text-muted font-normal ml-1">(your rating: ~{Math.round(eloSystem.getRating().rating)})</span>
         </label>
@@ -201,7 +201,7 @@ function RandomMode({
 
       {/* Difficulty */}
       <div className="mb-6">
-        <label className="text-[11px] font-medium text-text-muted uppercase tracking-wider mb-2 block">Difficulty</label>
+        <label className="text-[12px] font-medium text-text-secondary uppercase tracking-wider mb-2 block">Difficulty</label>
         <div className="flex gap-2">
           <button
             onClick={() => setDifficulty(null)}
@@ -229,7 +229,7 @@ function RandomMode({
 
       {/* Pattern */}
       <div className="mb-8">
-        <label className="text-[11px] font-medium text-text-muted uppercase tracking-wider mb-2 block">Pattern</label>
+        <label className="text-[12px] font-medium text-text-secondary uppercase tracking-wider mb-2 block">Pattern</label>
         <select
           value={pattern ?? ''}
           onChange={e => setPattern((e.target.value || null) as PatternType | null)}
@@ -592,7 +592,7 @@ function DrillMode({
       {/* Weak patterns */}
       {weakPatterns.length > 0 && (
         <div className="mb-6">
-          <label className="text-[11px] font-medium text-text-muted uppercase tracking-wider mb-2 block">Targeting weak patterns</label>
+          <label className="text-[12px] font-medium text-text-secondary uppercase tracking-wider mb-2 block">Targeting weak patterns</label>
           <div className="flex flex-wrap gap-2">
             {weakPatterns.map(({ pattern, accuracy }) => (
               <span
@@ -609,7 +609,7 @@ function DrillMode({
 
       {/* Selected problems */}
       <div className="mb-6">
-        <label className="text-[11px] font-medium text-text-muted uppercase tracking-wider mb-2 block">
+        <label className="text-[12px] font-medium text-text-secondary uppercase tracking-wider mb-2 block">
           Problems ({queue.length})
         </label>
         <div className="space-y-1.5">

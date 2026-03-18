@@ -66,7 +66,7 @@ export default function AuthModal({ onClose, onAuth }: AuthModalProps) {
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm animate-fade-in">
-      <div className="bg-surface border border-white/10 rounded-xl shadow-2xl w-full max-w-sm mx-4">
+      <div className="bg-surface border border-white/10 rounded-xl w-full max-w-sm mx-4 animate-modal" style={{ boxShadow: 'var(--shadow-modal)' }}>
         {/* Header */}
         <div className="flex items-center justify-between px-5 py-4 border-b border-white/5">
           <h3 className="text-base font-semibold text-text-primary">
@@ -103,7 +103,7 @@ export default function AuthModal({ onClose, onAuth }: AuthModalProps) {
 
           {/* Email */}
           <div>
-            <label className="text-[11px] font-medium text-text-muted uppercase tracking-wider mb-1.5 block">Email</label>
+            <label className="text-[12px] font-medium text-text-secondary uppercase tracking-wider mb-1.5 block">Email</label>
             <input
               type="email"
               value={email}
@@ -116,7 +116,7 @@ export default function AuthModal({ onClose, onAuth }: AuthModalProps) {
 
           {/* Password */}
           <div>
-            <label className="text-[11px] font-medium text-text-muted uppercase tracking-wider mb-1.5 block">Password</label>
+            <label className="text-[12px] font-medium text-text-secondary uppercase tracking-wider mb-1.5 block">Password</label>
             <input
               type="password"
               value={password}

@@ -457,7 +457,7 @@ export default function LibrarySolve({ problem, onBack }: LibrarySolveProps) {
               >
                 {outputExpanded ? '\u25BC' : '\u25B6'}
               </button>
-              <span className="text-[11px] font-medium text-text-muted uppercase tracking-wider">
+              <span className="text-[12px] font-medium text-text-secondary uppercase tracking-wider">
                 Output{runCount > 0 && <span className="normal-case"> — Run #{runCount}</span>}
               </span>
               {execResult && (

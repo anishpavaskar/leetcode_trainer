@@ -57,7 +57,7 @@ export default function DrillTab({ problems, onStart }: DrillTabProps) {
 
   return (
     <div className="w-full max-w-lg mx-auto px-4 sm:px-8 py-10 animate-fade-in">
-      <h2 className="text-xl font-semibold text-text-primary mb-1">Drill Weaknesses</h2>
+      <h2 className="text-xl font-bold text-text-primary mb-1" style={{ fontFamily: 'var(--font-display)' }}>Drill Weaknesses</h2>
       <p className="text-sm text-text-muted mb-8">
         Auto-selected problems targeting your weakest patterns.
       </p>
@@ -65,7 +65,7 @@ export default function DrillTab({ problems, onStart }: DrillTabProps) {
       {/* Targeting weak patterns */}
       {weakPatterns.length > 0 && (
         <div className="mb-8">
-          <label className="text-[11px] font-medium text-text-muted uppercase tracking-wider mb-2 block">
+          <label className="text-[12px] font-medium text-text-secondary uppercase tracking-wider mb-2 block">
             Targeting
           </label>
           <div className="flex flex-wrap gap-2">
@@ -84,7 +84,7 @@ export default function DrillTab({ problems, onStart }: DrillTabProps) {
 
       {/* Count pills */}
       <div className="mb-8">
-        <label className="text-[11px] font-medium text-text-muted uppercase tracking-wider mb-2 block">
+        <label className="text-[12px] font-medium text-text-secondary uppercase tracking-wider mb-2 block">
           How many problems?
         </label>
         <div className="flex gap-2">
@@ -106,7 +106,7 @@ export default function DrillTab({ problems, onStart }: DrillTabProps) {
 
       {/* Selected problems — swappable */}
       <div className="mb-8">
-        <label className="text-[11px] font-medium text-text-muted uppercase tracking-wider mb-2 block">
+        <label className="text-[12px] font-medium text-text-secondary uppercase tracking-wider mb-2 block">
           Problems ({queue.length})
         </label>
         <div className="space-y-1.5">

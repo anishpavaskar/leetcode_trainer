@@ -401,7 +401,7 @@ function buildSingleTrace(
   const signals = {
     rushedStart: !scratchpad.used && problem.timeSpent < 5,
     noPlanning: !scratchpad.used,
-    correctButSlow: problem.result === 'solved' && problem.timeSpent > 120,
+    correctButSlow: problem.result === 'solved' && problem.timeSpent > 2700, // 45min in seconds (3x Easy expected time)
     patternGuessWasClose: !patternCorrect && closeEnough,
     stuckEarlyBailedLate: problem.stuckAt.includes('approach') && problem.timeSpent > 30,
     cleanExecution: problem.stuckAt.length === 0 &&

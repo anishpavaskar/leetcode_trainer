@@ -107,14 +107,14 @@ export default function ClassifyPhase({ problem, scratchNotes, onNotesChange, on
       {/* Draggable divider */}
       <div
         onMouseDown={handleDragStart}
-        className={`h-px bg-border hover:bg-accent ${cursor} shrink-0 transition-colors`}
+        className={`h-[3px] bg-white/[0.06] hover:bg-accent ${cursor} shrink-0 transition-colors duration-150`}
       />
 
       {/* Bottom panel: Classification form */}
       <div style={{ height: `${100 - percent}%` }} className="min-h-0 overflow-y-auto p-8">
         {/* Pattern selection */}
         <div className="mb-8">
-          <h3 className="text-[11px] font-medium text-text-muted mb-3 uppercase tracking-wider">
+          <h3 className="text-[12px] font-medium text-text-secondary mb-3 uppercase tracking-wider">
             Classify the Pattern
           </h3>
           <PatternSelector selected={selectedPattern} onSelect={setSelectedPattern} />
@@ -122,7 +122,7 @@ export default function ClassifyPhase({ problem, scratchNotes, onNotesChange, on
 
         {/* Approach */}
         <div className="mb-8">
-          <h3 className="text-[11px] font-medium text-text-muted mb-3 uppercase tracking-wider">
+          <h3 className="text-[12px] font-medium text-text-secondary mb-3 uppercase tracking-wider">
             Describe Your Approach
           </h3>
           <textarea
@@ -135,7 +135,7 @@ export default function ClassifyPhase({ problem, scratchNotes, onNotesChange, on
 
         {/* Scratchpad */}
         <div className="mb-8">
-          <h3 className="text-[11px] font-medium text-text-muted mb-3 uppercase tracking-wider">
+          <h3 className="text-[12px] font-medium text-text-secondary mb-3 uppercase tracking-wider">
             Scratchpad
           </h3>
           <textarea
@@ -149,7 +149,7 @@ export default function ClassifyPhase({ problem, scratchNotes, onNotesChange, on
         {/* Complexity */}
         <div className="flex gap-6 mb-8">
           <div>
-            <h3 className="text-[11px] font-medium text-text-muted mb-3 uppercase tracking-wider">
+            <h3 className="text-[12px] font-medium text-text-secondary mb-3 uppercase tracking-wider">
               Expected Time
             </h3>
             <select
@@ -161,7 +161,7 @@ export default function ClassifyPhase({ problem, scratchNotes, onNotesChange, on
             </select>
           </div>
           <div>
-            <h3 className="text-[11px] font-medium text-text-muted mb-3 uppercase tracking-wider">
+            <h3 className="text-[12px] font-medium text-text-secondary mb-3 uppercase tracking-wider">
               Expected Space
             </h3>
             <select

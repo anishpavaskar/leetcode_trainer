@@ -343,7 +343,7 @@ export default function SolvePhase({ problem, onComplete, timerDuration = 1800, 
         <button
           onClick={handleRun}
           disabled={running}
-          className="rounded-md min-w-[90px] h-8 px-3 text-sm font-medium cursor-pointer transition-all duration-150 bg-[#34d399] text-white hover:brightness-110 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-1.5"
+          className="rounded-md min-w-[90px] h-8 px-3 text-sm font-medium cursor-pointer transition-all duration-150 bg-success text-white hover:brightness-110 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-1.5"
         >
           {running ? (
             <span className="animate-pulse">Compiling...</span>
@@ -428,7 +428,7 @@ export default function SolvePhase({ problem, onComplete, timerDuration = 1800, 
               {/* Left divider */}
               <div
                 onMouseDown={handleColDragStart(0)}
-                className="w-1 shrink-0 cursor-col-resize bg-transparent hover:bg-accent transition-colors duration-150"
+                className="w-[3px] shrink-0 cursor-col-resize bg-white/[0.06] hover:bg-accent transition-colors duration-150"
               />
             </>
           )}
@@ -476,7 +476,7 @@ export default function SolvePhase({ problem, onComplete, timerDuration = 1800, 
           {effectiveCols[2] > 0 && (
             <div
               onMouseDown={handleColDragStart(1)}
-              className="w-1 shrink-0 cursor-col-resize bg-transparent hover:bg-accent transition-colors duration-150"
+              className="w-[3px] shrink-0 cursor-col-resize bg-white/[0.06] hover:bg-accent transition-colors duration-150"
             />
           )}
 
@@ -502,7 +502,7 @@ export default function SolvePhase({ problem, onComplete, timerDuration = 1800, 
           {outputExpanded && (
             <div
               onMouseDown={handleOutputDragStart}
-              className="h-1 shrink-0 cursor-row-resize bg-transparent hover:bg-accent transition-colors duration-150"
+              className="h-[3px] shrink-0 cursor-row-resize bg-white/[0.06] hover:bg-accent transition-colors duration-150"
             />
           )}
 
@@ -518,7 +518,7 @@ export default function SolvePhase({ problem, onComplete, timerDuration = 1800, 
               >
                 {outputExpanded ? '\u25BC' : '\u25B6'}
               </button>
-              <span className="text-[11px] font-medium text-text-muted uppercase tracking-wider">
+              <span className="text-[12px] font-medium text-text-secondary uppercase tracking-wider">
                 Output{runCount > 0 && <span className="normal-case"> — Run #{runCount}</span>}
               </span>
               {execResult && (

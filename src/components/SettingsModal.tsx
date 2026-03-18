@@ -25,7 +25,7 @@ export default function SettingsModal({ onClose }: SettingsModalProps) {
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm" onClick={onClose}>
-      <div className="w-full max-w-sm rounded-xl border border-white/10 bg-surface p-7 shadow-2xl" onClick={e => e.stopPropagation()}>
+      <div className="w-full max-w-sm rounded-xl border border-white/10 bg-surface p-7 animate-modal" style={{ boxShadow: 'var(--shadow-modal)' }} onClick={e => e.stopPropagation()}>
         <div className="flex items-center justify-between mb-6">
           <h3 className="text-sm font-semibold text-text-primary">Settings</h3>
           <button
@@ -36,7 +36,7 @@ export default function SettingsModal({ onClose }: SettingsModalProps) {
           </button>
         </div>
 
-        <label className="text-[11px] font-medium text-text-muted mb-2 block uppercase tracking-wider">Anthropic API Key</label>
+        <label className="text-[12px] font-medium text-text-secondary mb-2 block uppercase tracking-wider">Anthropic API Key</label>
         <input
           type="password"
           value={key}

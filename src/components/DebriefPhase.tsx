@@ -67,7 +67,7 @@ export default function DebriefPhase({ result: initialResult, onSubmit }: Debrie
   return (
     <div className="h-full flex items-center justify-center p-8 animate-fade-in">
       <div className="w-full max-w-lg space-y-8">
-        <h2 className="text-2xl font-semibold tracking-tight text-text-primary">Debrief</h2>
+        <h2 className="text-2xl font-bold tracking-tight text-text-primary" style={{ fontFamily: 'var(--font-display)' }}>Debrief</h2>
 
         {/* Result buttons */}
         <div className="flex gap-2">
@@ -95,7 +95,7 @@ export default function DebriefPhase({ result: initialResult, onSubmit }: Debrie
         {/* Failure mode */}
         {needsFailureMode && (
           <div>
-            <h3 className="text-[11px] font-medium text-text-muted mb-3 uppercase tracking-wider">
+            <h3 className="text-[12px] font-medium text-text-secondary mb-3 uppercase tracking-wider">
               Where did it break down?
             </h3>
             <div className="flex gap-2">
