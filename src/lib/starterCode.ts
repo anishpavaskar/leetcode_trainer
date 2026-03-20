@@ -44,20 +44,20 @@ export function getStarterCode(
 
   // 1. Fully curated starter code (has real test cases)
   if (curated && !isBareTemplate) {
-    console.log('[starterCode] Using curated code for', curatedKey);
+    if (import.meta.env.DEV) console.log('[starterCode] Using curated code for', curatedKey);
     return curated;
   }
 
   // 2. localStorage cache (from a previous API fetch)
   const cached = localStorage.getItem(localKey);
   if (cached) {
-    console.log('[starterCode] Using localStorage cache for', problem.id);
+    if (import.meta.env.DEV) console.log('[starterCode] Using localStorage cache for', problem.id);
     return cached;
   }
 
   // 3. Fetch from API in background — upgrade bare templates or generate from scratch
   const immediate = curated ?? BASIC_TEMPLATE;
-  console.log('[starterCode] Will fetch from API for', problem.id, '| bare:', isBareTemplate, '| onUpgrade:', !!onUpgrade);
+  if (import.meta.env.DEV) console.log('[starterCode] Will fetch from API for', problem.id, '| bare:', isBareTemplate, '| onUpgrade:', !!onUpgrade);
   if (onUpgrade) {
     fetchStarterCode(problem)
       .then(code => {
@@ -77,7 +77,7 @@ export function getStarterCode(
 
 async function fetchStarterCode(problem: ProblemMeta): Promise<string | null> {
   try {
-    console.log('[starterCode] Fetching from /api/starter for problem', problem.id, problem.title);
+    if (import.meta.env.DEV) console.log('[starterCode] Fetching from /api/starter for problem', problem.id, problem.title);
     const res = await fetch('/api/starter', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -91,15 +91,15 @@ async function fetchStarterCode(problem: ProblemMeta): Promise<string | null> {
 
     if (!res.ok) {
       const text = await res.text();
-      console.warn('[starterCode] API returned', res.status, text);
+      if (import.meta.env.DEV) console.warn('[starterCode] API returned', res.status, text);
       return null;
     }
 
     const data = await res.json();
-    console.log('[starterCode] Got response, cached:', data.cached, 'code length:', data.code?.length);
+    if (import.meta.env.DEV) console.log('[starterCode] Got response, cached:', data.cached, 'code length:', data.code?.length);
     return data.code || null;
   } catch (err) {
-    console.error('[starterCode] Fetch failed:', err);
+    if (import.meta.env.DEV) console.error('[starterCode] Fetch failed:', err);
     return null;
   }
 }

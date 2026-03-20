@@ -82,9 +82,10 @@ export async function generateRatingCard(opts: {
   ratedProblems: number;
   solveRate: number;
   patternAccuracy: number;
+  independenceRate: number;
   roastLine: string;
 }): Promise<HTMLCanvasElement> {
-  const { rating, percentile, ratedProblems, solveRate, patternAccuracy, roastLine } = opts;
+  const { rating, percentile, ratedProblems, solveRate, patternAccuracy, independenceRate, roastLine } = opts;
   const W = 1200;
   const H = 630;
 
@@ -155,7 +156,7 @@ export async function generateRatingCard(opts: {
   ctx.textAlign = 'center';
   ctx.letterSpacing = '0px';
   ctx.fillText(
-    `${ratedProblems} problems  |  ${solveRate}% solve  |  ${patternAccuracy}% pattern accuracy`,
+    `${ratedProblems} problems  |  ${solveRate}% solve  |  ${patternAccuracy}% pattern acc  |  ${independenceRate}% independent`,
     W / 2,
     430,
   );

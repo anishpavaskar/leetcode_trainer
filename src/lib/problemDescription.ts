@@ -42,7 +42,7 @@ export function getProblemDescription(
 
 async function fetchDescription(problem: DescriptionMeta): Promise<string | null> {
   try {
-    console.log('[description] Fetching from /api/description for', problem.id, problem.title);
+    if (import.meta.env.DEV) console.log('[description] Fetching from /api/description for', problem.id, problem.title);
     const res = await fetch('/api/description', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -56,15 +56,15 @@ async function fetchDescription(problem: DescriptionMeta): Promise<string | null
 
     if (!res.ok) {
       const text = await res.text();
-      console.warn('[description] API returned', res.status, text);
+      if (import.meta.env.DEV) console.warn('[description] API returned', res.status, text);
       return null;
     }
 
     const data = await res.json();
-    console.log('[description] Got response, cached:', data.cached, 'length:', data.description?.length);
+    if (import.meta.env.DEV) console.log('[description] Got response, cached:', data.cached, 'length:', data.description?.length);
     return data.description || null;
   } catch (err) {
-    console.error('[description] Fetch failed:', err);
+    if (import.meta.env.DEV) console.error('[description] Fetch failed:', err);
     return null;
   }
 }

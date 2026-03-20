@@ -1,4 +1,5 @@
 import type { Session, ProblemAttempt, StudyPlan } from '../types';
+import { ensureTutorDependency } from './tutorDependency';
 
 const SESSIONS_KEY = 'leetcode-trainer-sessions';
 const SETTINGS_KEY = 'leetcode-trainer-settings';
@@ -16,6 +17,9 @@ export function getSessions(): Session[] {
 }
 
 export function saveSession(session: Session): void {
+  if (isStorageNearFull()) {
+    console.warn('[storage] localStorage is near full (>4MB). Consider exporting data.');
+  }
   const sessions = getSessions();
   const idx = sessions.findIndex(s => s.sessionId === session.sessionId);
   if (idx >= 0) {
@@ -31,7 +35,7 @@ export function getRecentSessions(count: number): Session[] {
 }
 
 export function getAllAttempts(): ProblemAttempt[] {
-  return getSessions().flatMap(s => s.problems);
+  return getSessions().flatMap(s => s.problems).map(ensureTutorDependency);
 }
 
 export function getApiKey(): string | null {

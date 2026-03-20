@@ -17,11 +17,79 @@ export type PatternType =
   | "Prefix Sum"
   | "Bit Manipulation";
 
-export type FailureMode = "RECOGNITION" | "APPROACH" | "IMPLEMENTATION" | "DEBUGGING" | "OPTIMIZATION" | "TIME" | "CLEAN";
+export type FailureMode = "RECOGNITION" | "APPROACH" | "IMPLEMENTATION" | "DEBUGGING" | "OPTIMIZATION" | "TIME" | "CLEAN" | "UNKNOWN";
 
 export type StuckReason = "recognition" | "approach" | "implementation" | "debugging" | "optimization" | "time";
 
 export type LeetCodeResult = "Accepted" | "Wrong Answer" | "TLE" | "Runtime Error" | "Didn't Submit";
+
+export type TutorDependency = "INDEPENDENT" | "NUDGE" | "GUIDED" | "DEPENDENT" | "ABANDONED";
+
+// ─── Structured Diagnosis Enums ─────────────────────────────────
+
+export type DiagnosisPattern =
+  | "two_pointers" | "sliding_window" | "hash_map" | "hash_set" | "stack"
+  | "monotonic_stack" | "queue" | "heap" | "binary_search" | "linked_list"
+  | "tree_dfs" | "tree_bfs" | "graph_dfs" | "graph_bfs" | "backtracking"
+  | "recursion" | "dynamic_programming" | "greedy" | "interval" | "prefix_sum"
+  | "union_find" | "trie" | "bit_manipulation" | "math" | "matrix"
+  | "simulation" | "other" | "unknown";
+
+export type PatternOutcome =
+  | "correct_immediately" | "corrected_during_attempt" | "corrected_after_hint"
+  | "never_corrected" | "hybrid_pattern" | "unknown";
+
+export type DiagnosisFailureStage =
+  | "problem_understanding" | "pattern_recognition" | "approach_design"
+  | "implementation" | "debugging" | "optimization" | "no_failure" | "unknown";
+
+export type ImplementationCategory =
+  | "syntax" | "indexing_bounds" | "pointer_movement" | "loop_control"
+  | "condition_logic" | "edge_case_handling" | "data_structure_misuse"
+  | "dp_state_definition" | "dp_transition" | "dp_base_case"
+  | "recursion_termination" | "memoization_key" | "traversal_logic"
+  | "invariant_violation" | "unknown" | "not_applicable";
+
+export type ImplementationSpecificError =
+  | "off_by_one" | "wrong_loop_bounds" | "wrong_pointer_increment"
+  | "wrong_pointer_decrement" | "missing_shrink_step" | "wrong_condition_branch"
+  | "missing_edge_case" | "incorrect_empty_input_handling"
+  | "incorrect_single_element_handling" | "incorrect_duplicate_handling"
+  | "wrong_heap_direction" | "broken_stack_invariant" | "wrong_hash_update_timing"
+  | "wrong_state_definition" | "incorrect_transition" | "missing_transition_branch"
+  | "incorrect_base_case" | "incorrect_termination_condition" | "wrong_memo_key"
+  | "missing_visited_check" | "incorrect_backtracking_cleanup"
+  | "overwrite_before_use" | "stale_state" | "syntax_error" | "api_misuse"
+  | "null_handling_bug" | "unknown" | "not_applicable";
+
+export type RecoverySource = "self" | "hint" | "solution" | "ai" | "none" | "unknown";
+
+export interface SecondaryFailure {
+  stage: DiagnosisFailureStage;
+  category: ImplementationCategory;
+  specific_error: ImplementationSpecificError;
+}
+
+/** Raw structured response from Claude diagnosis */
+export interface StructuredDiagnosisResponse {
+  initial_pattern_guess: DiagnosisPattern;
+  final_pattern_used: DiagnosisPattern;
+  canonical_pattern: DiagnosisPattern;
+  pattern_outcome: PatternOutcome;
+  pattern_changed_during_attempt: boolean;
+  recovery_source: RecoverySource;
+  core_idea_correct: boolean;
+  code_compiles: boolean;
+  passes_obvious_cases: boolean;
+  passes_edge_cases: boolean;
+  failure_stage: DiagnosisFailureStage;
+  implementation_category: ImplementationCategory;
+  implementation_specific_error: ImplementationSpecificError;
+  secondary_failures: SecondaryFailure[];
+  confidence: number;
+  evidence: string[];
+  summary: string;
+}
 
 export type AppPhase = "DASHBOARD" | "PRACTICE" | "DRILL" | "RANDOM" | "CLASSIFY" | "SOLVE" | "DEBRIEF" | "DIAGNOSIS" | "LIBRARY_SOLVE";
 
@@ -72,6 +140,15 @@ export interface ProblemAttempt {
   aiDiagnosis: DiagnosisResult | null;
   tutorMessages: number;
   tutorTranscript: TutorMessage[];
+  tutorDependency?: TutorDependency;
+  // ─── Structured diagnosis fields (v2, optional for backward compat) ───
+  patternOutcome?: PatternOutcome;
+  implementationCategory?: ImplementationCategory;
+  implementationSpecificError?: ImplementationSpecificError;
+  diagnosisEvidence?: string[];
+  diagnosisConfidence?: number;
+  patternChangedDuringAttempt?: boolean;
+  recoverySource?: RecoverySource;
 }
 
 export interface DiagnosisResult {
@@ -83,6 +160,8 @@ export interface DiagnosisResult {
   lesson: string;
   optimalApproach: string;
   correctedCode?: string;
+  // ─── Structured diagnosis fields (v2, optional for backward compat) ───
+  structuredDiagnosis?: StructuredDiagnosisResponse;
 }
 
 export interface TutorMessage {

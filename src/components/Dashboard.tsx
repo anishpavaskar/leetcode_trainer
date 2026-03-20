@@ -5,6 +5,7 @@ import { getPercentile } from '../lib/elo';
 import type { EloRatingSystem, RatingResult, TrajectoryPoint, Diagnostics } from '../lib/elo';
 import { generateRatingCard, copyRatingImage, downloadRatingImage, pickRoastLine } from '../lib/shareRating';
 import { analyzeFromSessions } from '../lib/confusion-matrix';
+import { computeIndependenceStats, type IndependenceStats } from '../lib/tutorDependency';
 import type { ConfusionMatrix, ThinkingTraceAnalysis, ThinkingTrace, ThinkingStep } from '../lib/confusion-matrix';
 
 interface DashboardProps {
@@ -83,6 +84,7 @@ export default function Dashboard({ eloSystem }: DashboardProps) {
   }
 
   const stats = computeStats(allAttempts);
+  const independence = computeIndependenceStats(allAttempts);
   const classifyAccByPattern = computeClassifyAccuracy(allAttempts);
   const eloRating = eloSystem.getRating();
   const eloTrajectory = eloSystem.getTrajectory();
@@ -106,16 +108,22 @@ export default function Dashboard({ eloSystem }: DashboardProps) {
           diagnostics={eloDiagnostics}
           confusion={confusion}
           thinking={thinking}
+          independenceRate={independence.independenceRate}
         />
 
         {/* ═══ S2: QUICK STATS ═══ */}
-        <QuickStats stats={stats} />
+        <QuickStats stats={stats} independence={independence} />
 
         {/* ═══ S3: TWO-COLUMN (Elo Leaks + AI Diagnosis) ═══ */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           <EloLeaksCard diagnostics={eloDiagnostics} />
           <AIDiagnosisCard profile={profile} />
         </div>
+
+        {/* ═══ S3b: INDEPENDENCE BREAKDOWN ═══ */}
+        {independence.total >= 3 && (
+          <IndependenceCard independence={independence} sessions={allSessions} />
+        )}
 
         {/* ═══ S4: RECOMMENDED PRACTICE ═══ */}
         <RecommendedPractice ranges={eloRecommended} />
@@ -143,7 +151,13 @@ export default function Dashboard({ eloSystem }: DashboardProps) {
           <ProblemTracesSection thinking={thinking} />
         )}
 
-        {/* ═══ S9: SESSION HISTORY ═══ */}
+        {/* ═══ S9a: IMPLEMENTATION ERROR BREAKDOWN ═══ */}
+        <ImplementationBreakdownSection attempts={allAttempts} />
+
+        {/* ═══ S9b: PATTERN RECOVERY ═══ */}
+        <PatternRecoverySection attempts={allAttempts} />
+
+        {/* ═══ S10: SESSION HISTORY ═══ */}
         {allSessions.length > 0 && (
           <SessionHistorySection sessions={allSessions} />
         )}
@@ -192,12 +206,14 @@ function HeroRating({
   diagnostics,
   confusion,
   thinking,
+  independenceRate,
 }: {
   rating: RatingResult;
   trajectory: TrajectoryPoint[];
   diagnostics: Diagnostics | null;
   confusion: ConfusionMatrix | null;
   thinking: ThinkingTraceAnalysis | null;
+  independenceRate: number;
 }) {
   const [shareMsg, setShareMsg] = useState<string | null>(null);
   const [generating, setGenerating] = useState(false);
@@ -210,6 +226,7 @@ function HeroRating({
       ratedProblems: rating.totalAttempts,
       solveRate: rating.solveRate,
       patternAccuracy: rating.patternAccuracy,
+      independenceRate,
       roastLine,
     });
   };
@@ -348,7 +365,7 @@ function HeroRating({
 //  S2: QUICK STATS
 // ═══════════════════════════════════════════════════════════════════
 
-function QuickStats({ stats }: { stats: Stats }) {
+function QuickStats({ stats, independence }: { stats: Stats; independence: IndependenceStats }) {
   const solveRate = stats.total > 0 ? Math.round((stats.solved / stats.total) * 100) : 0;
 
   return (
@@ -358,7 +375,7 @@ function QuickStats({ stats }: { stats: Stats }) {
         <StatCell label="Solve Rate" value={`${solveRate}%`} color={rateColor(solveRate)} />
         <StatCell label="Classify Acc" value={`${stats.classifyAccuracy}%`} color={rateColor(stats.classifyAccuracy)} />
         <StatCell label="Avg Time" value={`${stats.avgTime}m`} />
-        <StatCell label="Self-Sufficient" value={`${stats.selfSufficiencyRate}%`} color={rateColor(stats.selfSufficiencyRate, [40, 70])} />
+        <StatCell label="Independence" value={`${independence.independenceRate}%`} color={rateColor(independence.independenceRate, [40, 70])} />
       </div>
     </div>
   );
@@ -475,6 +492,84 @@ function AIDiagnosisCard({ profile }: { profile: ReturnType<typeof getDiagnostic
         <p className="text-[13px] text-text-secondary italic pt-3 border-t border-[rgba(240,246,252,0.06)]">
           {profile.nextAction}
         </p>
+      )}
+    </div>
+  );
+}
+
+// ═══════════════════════════════════════════════════════════════════
+//  S3b: INDEPENDENCE BREAKDOWN
+// ═══════════════════════════════════════════════════════════════════
+
+function IndependenceCard({ independence, sessions }: { independence: IndependenceStats; sessions: { problems: ProblemAttempt[] }[] }) {
+  const { independent, nudge, guided, dependent, abandoned, independenceRate } = independence;
+  const solvedTotal = independent + nudge + guided + dependent;
+
+  // Trend: compare last 10 vs previous 10
+  const allAttempts = sessions.flatMap(s => s.problems);
+  const recent = allAttempts.slice(-10);
+  const previous = allAttempts.slice(-20, -10);
+  let trend: string | null = null;
+  if (previous.length >= 5) {
+    const prevStats = computeIndependenceStats(previous);
+    const recentStats = computeIndependenceStats(recent);
+    const diff = recentStats.independenceRate - prevStats.independenceRate;
+    if (Math.abs(diff) >= 5) {
+      trend = `${diff > 0 ? 'Improving' : 'Declining'}: ${prevStats.independenceRate}% \u2192 ${recentStats.independenceRate}% over last ${recent.length} problems`;
+    }
+  }
+
+  const bars: { label: string; count: number; color: string }[] = [
+    { label: 'Solo', count: independent, color: 'bg-success' },
+    { label: 'Nudge', count: nudge, color: 'bg-accent' },
+    { label: 'Guided', count: guided, color: 'bg-warning' },
+    { label: 'Dependent', count: dependent, color: 'bg-failure' },
+    { label: 'Abandoned', count: abandoned, color: 'bg-white/20' },
+  ];
+
+  const total = bars.reduce((s, b) => s + b.count, 0);
+
+  return (
+    <div className={CARD}>
+      <div className={SECTION}>Independence Rate</div>
+
+      {/* Stacked bar */}
+      <div className="flex rounded-full overflow-hidden h-3 mb-4">
+        {bars.map(b => b.count > 0 && (
+          <div
+            key={b.label}
+            className={`${b.color} transition-all duration-300`}
+            style={{ width: `${(b.count / total) * 100}%` }}
+            title={`${b.label}: ${b.count}`}
+          />
+        ))}
+      </div>
+
+      {/* Legend */}
+      <div className="flex flex-wrap gap-x-5 gap-y-1.5 text-xs mb-4">
+        {bars.map(b => b.count > 0 && (
+          <div key={b.label} className="flex items-center gap-1.5">
+            <div className={`w-2 h-2 rounded-full ${b.color}`} />
+            <span className="text-text-secondary">
+              {b.label}: {b.count}
+              {solvedTotal > 0 && b.label !== 'Abandoned' && (
+                <span className="text-text-muted"> ({Math.round((b.count / solvedTotal) * 100)}%)</span>
+              )}
+            </span>
+          </div>
+        ))}
+      </div>
+
+      {/* Rate + trend */}
+      <div className="flex items-baseline gap-3">
+        <span className={`text-2xl font-bold tabular-nums ${rateColor(independenceRate, [40, 70])}`} style={{ fontFamily: 'var(--font-display)' }}>
+          {independenceRate}%
+        </span>
+        <span className="text-xs text-text-muted">solo or light-nudge solves</span>
+      </div>
+
+      {trend && (
+        <div className="text-xs text-text-secondary mt-2">{trend}</div>
       )}
     </div>
   );
@@ -822,7 +917,144 @@ function ThinkingTimeline({ trace }: { trace: ThinkingTrace }) {
 }
 
 // ═══════════════════════════════════════════════════════════════════
-//  S9: SESSION HISTORY
+//  S9a: IMPLEMENTATION ERROR BREAKDOWN
+// ═══════════════════════════════════════════════════════════════════
+
+function ImplementationBreakdownSection({ attempts }: { attempts: ProblemAttempt[] }) {
+  // Only show for attempts with implementation failures and structured data
+  const implAttempts = attempts.filter(
+    a => a.implementationCategory && a.implementationCategory !== 'not_applicable' && a.implementationCategory !== 'unknown'
+  );
+  if (implAttempts.length === 0) return null;
+
+  // Aggregate implementation_category
+  const catCounts: Record<string, number> = {};
+  for (const a of implAttempts) {
+    const cat = a.implementationCategory!;
+    catCounts[cat] = (catCounts[cat] || 0) + 1;
+  }
+  const catSorted = Object.entries(catCounts).sort((a, b) => b[1] - a[1]);
+
+  // Aggregate implementation_specific_error
+  const errAttempts = attempts.filter(
+    a => a.implementationSpecificError && a.implementationSpecificError !== 'not_applicable' && a.implementationSpecificError !== 'unknown'
+  );
+  const errCounts: Record<string, number> = {};
+  for (const a of errAttempts) {
+    const err = a.implementationSpecificError!;
+    errCounts[err] = (errCounts[err] || 0) + 1;
+  }
+  const errSorted = Object.entries(errCounts).sort((a, b) => b[1] - a[1]);
+
+  const fmtSnake = (s: string) => s.replace(/_/g, ' ').replace(/^./, c => c.toUpperCase());
+
+  return (
+    <div className={CARD}>
+      <span className="text-[12px] font-medium text-text-secondary uppercase tracking-[0.05em]">Implementation Error Breakdown</span>
+      <div className="mt-4 space-y-4">
+        {/* Category breakdown */}
+        <div className="space-y-1.5">
+          {catSorted.map(([cat, count]) => {
+            const maxCount = catSorted[0][1];
+            const pct = Math.round((count / maxCount) * 100);
+            return (
+              <div key={cat} className="flex items-center gap-3 min-h-[32px]">
+                <span className="text-xs text-text-secondary w-[140px] truncate shrink-0">{fmtSnake(cat)}</span>
+                <div className="flex-1 h-2 rounded-full bg-white/[0.04] overflow-hidden">
+                  <div className="h-full rounded-full bg-failure/60" style={{ width: `${pct}%` }} />
+                </div>
+                <span className="text-xs text-text-muted tabular-nums w-8 text-right shrink-0">{count}x</span>
+              </div>
+            );
+          })}
+        </div>
+
+        {/* Specific errors */}
+        {errSorted.length > 0 && (
+          <div>
+            <span className="text-[10px] text-text-muted uppercase tracking-wider">Specific errors</span>
+            <div className="flex flex-wrap gap-2 mt-2">
+              {errSorted.slice(0, 8).map(([err, count]) => (
+                <span key={err} className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-failure/10 text-failure text-xs">
+                  {fmtSnake(err)}
+                  <span className="text-failure/50 tabular-nums">{count}x</span>
+                </span>
+              ))}
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+// ═══════════════════════════════════════════════════════════════════
+//  S9b: PATTERN RECOVERY
+// ═══════════════════════════════════════════════════════════════════
+
+function PatternRecoverySection({ attempts }: { attempts: ProblemAttempt[] }) {
+  // Only show if we have any structured pattern outcome data
+  const withOutcome = attempts.filter(a => a.patternOutcome);
+  if (withOutcome.length === 0) return null;
+
+  const counts: Record<string, number> = {};
+  for (const a of withOutcome) {
+    counts[a.patternOutcome!] = (counts[a.patternOutcome!] || 0) + 1;
+  }
+
+  const selfCorrected = counts['corrected_during_attempt'] || 0;
+  const hintCorrected = counts['corrected_after_hint'] || 0;
+  const neverCorrected = counts['never_corrected'] || 0;
+  const correctImmediate = counts['correct_immediately'] || 0;
+
+  const recoveryBySrc: Record<string, number> = {};
+  for (const a of withOutcome) {
+    if (a.recoverySource && a.recoverySource !== 'none' && a.recoverySource !== 'unknown') {
+      recoveryBySrc[a.recoverySource] = (recoveryBySrc[a.recoverySource] || 0) + 1;
+    }
+  }
+
+  return (
+    <div className={CARD}>
+      <span className="text-[12px] font-medium text-text-secondary uppercase tracking-[0.05em]">Pattern Recovery</span>
+      <div className="mt-4 space-y-3">
+        {/* Summary stats */}
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          <RecoveryStat label="Correct immediately" value={correctImmediate} color="text-success" />
+          <RecoveryStat label="Self-corrected" value={selfCorrected} color="text-success" />
+          <RecoveryStat label="Needed hints" value={hintCorrected} color="text-warning" />
+          <RecoveryStat label="Never corrected" value={neverCorrected} color="text-failure" />
+        </div>
+
+        {/* Recovery source breakdown */}
+        {Object.keys(recoveryBySrc).length > 0 && (
+          <div className="flex items-center gap-3 pt-2">
+            <span className="text-[10px] text-text-muted uppercase tracking-wider shrink-0">Recovery via:</span>
+            {Object.entries(recoveryBySrc).sort((a, b) => b[1] - a[1]).map(([src, count]) => (
+              <span key={src} className="text-xs text-text-secondary">
+                {src}: <span className="font-medium tabular-nums">{count}</span>
+              </span>
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function RecoveryStat({ label, value, color }: { label: string; value: number; color: string }) {
+  return (
+    <div className="text-center py-2">
+      <div className={`text-lg font-bold tabular-nums ${color}`} style={{ fontFamily: 'var(--font-display)' }}>
+        {value}
+      </div>
+      <div className="text-[10px] text-text-muted mt-0.5">{label}</div>
+    </div>
+  );
+}
+
+// ═══════════════════════════════════════════════════════════════════
+//  S10: SESSION HISTORY
 // ═══════════════════════════════════════════════════════════════════
 
 function SessionHistorySection({ sessions }: { sessions: { sessionId: string; date: string; problems: ProblemAttempt[] }[] }) {

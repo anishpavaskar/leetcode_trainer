@@ -1,8 +1,9 @@
 import React, { useEffect, useRef, useMemo } from 'react';
-import type { DiagnosisResult, PatternType, ProblemAttempt } from '../types';
+import type { DiagnosisResult, PatternType, ProblemAttempt, PatternOutcome, TutorDependency } from '../types';
 import { useDraggable } from '../hooks/useDraggable';
 import { buildSingleTraceFromAttempt } from '../lib/confusion-matrix';
 import type { ThinkingStep } from '../lib/confusion-matrix';
+import { getTutorDependency } from '../lib/tutorDependency';
 
 function renderCodeWithHighlights(userCode: string, fixedCode: string): React.ReactNode {
   const userLines = userCode.split('\n');
@@ -31,6 +32,63 @@ function renderFixedCode(fixedCode: string): React.ReactNode {
       </div>
     );
   });
+}
+
+/** Convert snake_case enum to readable label: "off_by_one" → "Off by one" */
+function formatSnakeCase(s: string): string {
+  return s.replace(/_/g, ' ').replace(/^./, c => c.toUpperCase());
+}
+
+/** Convert diagnosis pattern enum to readable: "dynamic_programming" → "Dynamic Programming" */
+function formatPattern(s: string): string {
+  return s.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+}
+
+/** Convert failure_stage to readable label */
+function formatFailureStage(stage: string): string {
+  switch (stage) {
+    case 'no_failure': return 'Clean';
+    case 'pattern_recognition': return 'Pattern Recognition';
+    case 'problem_understanding': return 'Problem Understanding';
+    case 'approach_design': return 'Approach Design';
+    case 'implementation': return 'Implementation';
+    case 'debugging': return 'Debugging';
+    case 'optimization': return 'Optimization';
+    default: return formatSnakeCase(stage);
+  }
+}
+
+function TutorDependencyPill({ dependency, messages }: { dependency: TutorDependency; messages: number }) {
+  const config: Record<TutorDependency, { label: string; cls: string }> = {
+    INDEPENDENT: { label: 'Solo solve', cls: 'text-success bg-success/10' },
+    NUDGE: { label: `Small nudge (${messages} msg${messages !== 1 ? 's' : ''})`, cls: 'text-accent bg-accent/10' },
+    GUIDED: { label: `Guided solve (${messages} msgs)`, cls: 'text-warning bg-warning/10' },
+    DEPENDENT: { label: `Heavy assist (${messages} msgs)`, cls: 'text-failure bg-failure/10' },
+    ABANDONED: { label: 'Assisted but stuck', cls: 'text-text-muted bg-white/[0.04]' },
+  };
+  const c = config[dependency];
+  return (
+    <span className={`inline-block text-[11px] font-medium rounded-full px-3 py-1 ${c.cls}`}>
+      {c.label}
+    </span>
+  );
+}
+
+function PatternOutcomePill({ outcome }: { outcome: PatternOutcome }) {
+  const config: Record<string, { label: string; cls: string }> = {
+    correct_immediately: { label: 'Correct immediately', cls: 'text-success bg-success/10' },
+    corrected_during_attempt: { label: 'Corrected during attempt', cls: 'text-success bg-success/10' },
+    corrected_after_hint: { label: 'Corrected after hint', cls: 'text-warning bg-warning/10' },
+    never_corrected: { label: 'Never corrected', cls: 'text-failure bg-failure/10' },
+    hybrid_pattern: { label: 'Hybrid pattern', cls: 'text-accent bg-accent/10' },
+    unknown: { label: 'Unknown', cls: 'text-text-muted bg-white/[0.04]' },
+  };
+  const c = config[outcome] || config.unknown;
+  return (
+    <span className={`inline-block text-[11px] font-medium rounded-full px-3 py-1 ${c.cls}`}>
+      {c.label}
+    </span>
+  );
 }
 
 interface DiagnosisPhaseProps {
@@ -122,11 +180,21 @@ export default function DiagnosisPhase({
   }
 
   const showDiff = userCode && userCode.trim().length > 0 && diagnosis.correctedCode;
+  const sd = diagnosis.structuredDiagnosis;
 
   return (
     <div className="h-full overflow-y-auto p-10 animate-fade-in">
       <div className="max-w-2xl mx-auto space-y-10">
         <h2 className="text-2xl font-bold tracking-tight text-text-primary" style={{ fontFamily: 'var(--font-display)' }}>Diagnosis</h2>
+
+        {/* Summary (structured) — shown at top when available */}
+        {sd && (
+          <p className="text-sm font-semibold text-text-primary leading-relaxed">
+            {sd.summary}
+          </p>
+        )}
+
+        {/* Elo + rating delta */}
         {(problemElo || ratingDelta != null) && (
           <div className="flex items-center gap-4 text-xs text-text-muted">
             {problemElo && (
@@ -139,43 +207,160 @@ export default function DiagnosisPhase({
                 Rating: {ratingDelta > 0 ? '+' : ''}{ratingDelta.toFixed(1)}
               </span>
             )}
+            {sd && (
+              <span className="text-text-muted">
+                Analysis confidence: {Math.round(sd.confidence * 100)}%
+              </span>
+            )}
           </div>
         )}
 
-        {/* Pattern check */}
-        <div className="flex items-center gap-4">
-          <span className="text-[12px] font-medium text-text-secondary uppercase tracking-wider">Pattern:</span>
-          <span className="text-sm font-medium text-text-primary">
-            {diagnosis.correctPattern}
-          </span>
-          <span className={`w-5 h-5 rounded-full flex items-center justify-center text-xs font-bold ${diagnosis.patternCorrect ? 'bg-success/20 text-success' : 'bg-failure/20 text-failure'}`}>
-            {diagnosis.patternCorrect ? '\u2713' : '\u2717'}
-          </span>
-          {!diagnosis.patternCorrect && (
-            <span className="text-xs text-text-muted">
-              (you said: {userPattern})
+        {/* Tutor dependency pill */}
+        {currentAttempt && (() => {
+          const dep = currentAttempt.tutorDependency ?? getTutorDependency(currentAttempt.tutorMessages ?? 0, currentAttempt.result);
+          return dep ? <TutorDependencyPill dependency={dep} messages={currentAttempt.tutorMessages ?? 0} /> : null;
+        })()}
+
+        {/* ── PATTERN ANALYSIS (structured) ── */}
+        {sd ? (
+          <div>
+            <h3 className="text-[12px] font-medium text-text-secondary mb-3 uppercase tracking-wider">
+              Pattern Analysis
+            </h3>
+            <div className="space-y-2">
+              {/* Pattern flow */}
+              <div className="flex items-center gap-2 flex-wrap text-sm">
+                <span className="text-text-muted">You guessed:</span>
+                <span className="font-medium text-text-primary">{formatPattern(sd.initial_pattern_guess)}</span>
+                {sd.pattern_changed_during_attempt && (
+                  <>
+                    <span className="text-text-muted">&rarr;</span>
+                    <span className="text-text-muted">Final code:</span>
+                    <span className="font-medium text-text-primary">{formatPattern(sd.final_pattern_used)}</span>
+                  </>
+                )}
+                <span className="text-text-muted">&rarr;</span>
+                <span className="text-text-muted">Canonical:</span>
+                <span className="font-medium text-accent">{formatPattern(sd.canonical_pattern)}</span>
+              </div>
+
+              {/* Pattern outcome pill */}
+              <div className="flex items-center gap-3">
+                <PatternOutcomePill outcome={sd.pattern_outcome} />
+                {sd.recovery_source !== 'none' && sd.recovery_source !== 'unknown' && (
+                  <span className="text-xs text-text-muted">Recovery: {sd.recovery_source}</span>
+                )}
+              </div>
+            </div>
+          </div>
+        ) : (
+          /* Legacy pattern check */
+          <div className="flex items-center gap-4">
+            <span className="text-[12px] font-medium text-text-secondary uppercase tracking-wider">Pattern:</span>
+            <span className="text-sm font-medium text-text-primary">
+              {diagnosis.correctPattern}
             </span>
-          )}
-        </div>
+            <span className={`w-5 h-5 rounded-full flex items-center justify-center text-xs font-bold ${diagnosis.patternCorrect ? 'bg-success/20 text-success' : 'bg-failure/20 text-failure'}`}>
+              {diagnosis.patternCorrect ? '\u2713' : '\u2717'}
+            </span>
+            {!diagnosis.patternCorrect && (
+              <span className="text-xs text-text-muted">
+                (you said: {userPattern})
+              </span>
+            )}
+          </div>
+        )}
 
-        {/* Failure mode badge */}
-        <div>
-          <span className={`inline-block text-[11px] font-medium rounded-full px-3 py-1 ${
-            diagnosis.failureMode === 'CLEAN' ? 'text-success bg-success/10' : 'text-text-muted bg-white/[0.04]'
-          }`}>
-            {diagnosis.failureMode}
-          </span>
-        </div>
+        {/* ── FAILURE ANALYSIS (structured) ── */}
+        {sd ? (
+          <div>
+            <h3 className="text-[12px] font-medium text-text-secondary mb-3 uppercase tracking-wider">
+              Failure Analysis
+            </h3>
+            {sd.failure_stage === 'no_failure' ? (
+              <span className="inline-block text-[11px] font-medium rounded-full px-3 py-1 text-success bg-success/10">
+                CLEAN
+              </span>
+            ) : (
+              <div className="space-y-2">
+                {/* Primary failure */}
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span className="inline-block text-[11px] font-medium rounded-full px-3 py-1 text-failure bg-failure/10">
+                    {formatFailureStage(sd.failure_stage)}
+                  </span>
+                  {sd.implementation_category !== 'not_applicable' && sd.implementation_category !== 'unknown' && (
+                    <>
+                      <span className="text-text-muted text-xs">&rarr;</span>
+                      <span className="text-xs text-text-secondary">{formatSnakeCase(sd.implementation_category)}</span>
+                    </>
+                  )}
+                  {sd.implementation_specific_error !== 'not_applicable' && sd.implementation_specific_error !== 'unknown' && (
+                    <>
+                      <span className="text-text-muted text-xs">&rarr;</span>
+                      <span className="text-xs font-medium text-warning">{formatSnakeCase(sd.implementation_specific_error)}</span>
+                    </>
+                  )}
+                </div>
 
-        {/* Approach assessment */}
-        <div>
-          <h3 className="text-[12px] font-medium text-text-secondary mb-2 uppercase tracking-wider">
-            Approach Assessment
-          </h3>
-          <p className="text-sm text-text-primary leading-relaxed">
-            {diagnosis.approachAssessment}
-          </p>
-        </div>
+                {/* Secondary failures */}
+                {sd.secondary_failures.length > 0 && (
+                  <div className="pl-4 space-y-1">
+                    {sd.secondary_failures.map((sf, i) => (
+                      <div key={i} className="flex items-center gap-2 text-xs text-text-muted">
+                        <span>Also:</span>
+                        <span>{formatFailureStage(sf.stage)}</span>
+                        {sf.category !== 'unknown' && sf.category !== 'not_applicable' && (
+                          <>
+                            <span>&rarr;</span>
+                            <span>{formatSnakeCase(sf.category)}</span>
+                          </>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        ) : (
+          /* Legacy failure mode badge */
+          <div>
+            <span className={`inline-block text-[11px] font-medium rounded-full px-3 py-1 ${
+              diagnosis.failureMode === 'CLEAN' ? 'text-success bg-success/10' : 'text-text-muted bg-white/[0.04]'
+            }`}>
+              {diagnosis.failureMode}
+            </span>
+          </div>
+        )}
+
+        {/* ── EVIDENCE (structured) ── */}
+        {sd && sd.evidence.length > 0 && (
+          <div>
+            <h3 className="text-[12px] font-medium text-text-secondary mb-2 uppercase tracking-wider">
+              Evidence
+            </h3>
+            <ul className="space-y-1.5">
+              {sd.evidence.map((bullet, i) => (
+                <li key={i} className="text-[13px] text-text-secondary flex items-start gap-2">
+                  <span className="text-accent mt-0.5 shrink-0">&bull;</span>
+                  {bullet}
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+
+        {/* Approach assessment (legacy — shown when no structured data) */}
+        {!sd && diagnosis.approachAssessment && (
+          <div>
+            <h3 className="text-[12px] font-medium text-text-secondary mb-2 uppercase tracking-wider">
+              Approach Assessment
+            </h3>
+            <p className="text-sm text-text-primary leading-relaxed">
+              {diagnosis.approachAssessment}
+            </p>
+          </div>
+        )}
 
         {/* Code issues */}
         {diagnosis.codeIssues.length > 0 && (

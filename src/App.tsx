@@ -15,6 +15,8 @@ import { hasApiKey as checkHasApiKey, saveSession, getRecentSessions, getAllAtte
 import { selectNextProblem } from './lib/problemSelector';
 import { analyzeSolution, generateProfile } from './lib/claude';
 import { EloRatingSystem, loadEloSystem, saveEloSystem } from './lib/elo';
+import { inferPatternFromTags } from './lib/patternInference';
+import { getTutorDependency } from './lib/tutorDependency';
 import { problems } from './data/problems';
 import { supabase, isSupabaseConfigured } from './lib/supabaseClient';
 import { syncToCloud, syncFromCloud, type SyncStatus } from './lib/cloudSync';
@@ -313,6 +315,7 @@ export default function App() {
         aiDiagnosis: null,
         tutorMessages: data.tutorMessages ?? 0,
         tutorTranscript: data.tutorTranscript ?? [],
+        tutorDependency: getTutorDependency(data.tutorMessages ?? 0, 'skipped'),
       };
       const updated = { ...session!, problems: [...session!.problems, attempt] };
       setSession(updated);
@@ -362,10 +365,22 @@ export default function App() {
       const result = await analyzeSolution(currentProblem!, attemptData, fullHistory);
       setDiagnosis(result);
 
+      const sd = result.structuredDiagnosis;
       const attempt: ProblemAttempt = {
         ...attemptData,
         failureMode: result.failureMode,
         aiDiagnosis: result,
+        tutorDependency: getTutorDependency(attemptData.tutorMessages, attemptData.result),
+        // Structured diagnosis fields (v2)
+        ...(sd && {
+          patternOutcome: sd.pattern_outcome,
+          implementationCategory: sd.implementation_category,
+          implementationSpecificError: sd.implementation_specific_error,
+          diagnosisEvidence: sd.evidence,
+          diagnosisConfidence: sd.confidence,
+          patternChangedDuringAttempt: sd.pattern_changed_during_attempt,
+          recoverySource: sd.recovery_source,
+        }),
       };
       // On retry, replace the last attempt (saved without diagnosis); on first try, append
       const existingProblems = isRetry
@@ -410,6 +425,7 @@ export default function App() {
           ...attemptData,
           failureMode: inferFailureMode(data.result, data.stuckAt),
           aiDiagnosis: null,
+          tutorDependency: getTutorDependency(attemptData.tutorMessages, data.result),
         };
         const updated = { ...session!, problems: [...session!.problems, attempt] };
         setSession(updated);
@@ -625,7 +641,7 @@ export default function App() {
                 slug: lib.slug,
                 description: '',
                 constraints: '',
-                pattern: 'Hashmap' as PatternType,
+                pattern: inferPatternFromTags(lib.tags),
                 tier: 1,
                 difficulty: lib.difficulty,
                 optimalComplexity: { time: '', space: '' },
@@ -740,10 +756,10 @@ function inferFailureMode(
 
 /** Merge stored attempts with current session, avoiding duplicates */
 function deduplicateAttempts(stored: ProblemAttempt[], sessionAttempts: ProblemAttempt[]): ProblemAttempt[] {
-  const seen = new Set(stored.map(a => `${a.problemId}-${a.timeSpent}`));
+  const seen = new Set(stored.map(a => `${a.problemId}-${a.timeSpent}-${a.result}`));
   const merged = [...stored];
   for (const a of sessionAttempts) {
-    const key = `${a.problemId}-${a.timeSpent}`;
+    const key = `${a.problemId}-${a.timeSpent}-${a.result}`;
     if (!seen.has(key)) {
       merged.push(a);
       seen.add(key);

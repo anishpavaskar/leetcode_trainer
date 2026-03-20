@@ -17,6 +17,7 @@ const PATTERNS: PatternType[] = [
   "Backtracking",
   "Interval",
   "Prefix Sum",
+  "Bit Manipulation",
 ];
 
 interface PatternSelectorProps {

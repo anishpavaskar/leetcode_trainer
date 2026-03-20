@@ -1,4 +1,7 @@
-import type { DiagnosisResult, ProblemAttempt, Problem, TutorMessage } from '../types';
+import type {
+  DiagnosisResult, ProblemAttempt, Problem, TutorMessage,
+  StructuredDiagnosisResponse, FailureMode,
+} from '../types';
 import type { DiagnosticProfile } from './storage';
 import { getApiKey } from './storage';
 import { preAnalyze } from './ruleEngine';
@@ -256,6 +259,113 @@ ${codeContext}`;
   return stripCodeBlocks(reply);
 }
 
+// ─── Structured Diagnosis System ────────────────────────────────
+
+const DIAGNOSIS_SYSTEM_PROMPT = `You are an interview-attempt analyzer for coding practice data.
+
+Your job is to classify a user's attempt into a fixed schema.
+Do NOT give tutoring, encouragement, or long explanations.
+Do NOT invent labels outside the allowed enums.
+Return JSON only.
+If uncertain, use the allowed "unknown" values and lower confidence.
+
+You will receive:
+- problem_title
+- problem_description
+- canonical_pattern
+- expected_solution_summary
+- user_initial_pattern_guess (optional)
+- user_revised_pattern_guess (optional — if user reclassified mid-solve)
+- user_notes (optional — scratchpad contents)
+- user_code (optional)
+- tutor_transcript (optional)
+- observed_test_results (optional — output from Judge0 runs)
+- time_spent_seconds (optional)
+
+Your goals:
+1. Identify the user's INITIAL pattern guess, if visible.
+2. Identify the FINAL pattern actually used in the final code/approach.
+3. Determine whether the user recovered from an initially wrong pattern.
+4. Identify the PRIMARY failure stage.
+5. If the primary failure stage is implementation, classify the implementation bug as specifically as possible.
+6. Separate "wrong pattern initially, but later recovered" from "never recognized the right pattern."
+7. Use evidence from notes, code structure, and test failures.
+8. Prefer the final code and observed test results over vague notes when they conflict.
+9. If the final code matches a different pattern than the initial notes, mark that as a pattern change.
+10. Do not overclaim certainty.
+
+Allowed enums:
+
+pattern: two_pointers, sliding_window, hash_map, hash_set, stack, monotonic_stack, queue, heap, binary_search, linked_list, tree_dfs, tree_bfs, graph_dfs, graph_bfs, backtracking, recursion, dynamic_programming, greedy, interval, prefix_sum, union_find, trie, bit_manipulation, math, matrix, simulation, other, unknown
+
+pattern_outcome: correct_immediately, corrected_during_attempt, corrected_after_hint, never_corrected, hybrid_pattern, unknown
+
+failure_stage: problem_understanding, pattern_recognition, approach_design, implementation, debugging, optimization, no_failure, unknown
+
+implementation_category: syntax, indexing_bounds, pointer_movement, loop_control, condition_logic, edge_case_handling, data_structure_misuse, dp_state_definition, dp_transition, dp_base_case, recursion_termination, memoization_key, traversal_logic, invariant_violation, unknown, not_applicable
+
+implementation_specific_error: off_by_one, wrong_loop_bounds, wrong_pointer_increment, wrong_pointer_decrement, missing_shrink_step, wrong_condition_branch, missing_edge_case, incorrect_empty_input_handling, incorrect_single_element_handling, incorrect_duplicate_handling, wrong_heap_direction, broken_stack_invariant, wrong_hash_update_timing, wrong_state_definition, incorrect_transition, missing_transition_branch, incorrect_base_case, incorrect_termination_condition, wrong_memo_key, missing_visited_check, incorrect_backtracking_cleanup, overwrite_before_use, stale_state, syntax_error, api_misuse, null_handling_bug, unknown, not_applicable
+
+recovery_source: self, hint, solution, ai, none, unknown
+
+Return exactly this JSON:
+{
+  "initial_pattern_guess": "<pattern>",
+  "final_pattern_used": "<pattern>",
+  "canonical_pattern": "<pattern>",
+  "pattern_outcome": "<pattern_outcome>",
+  "pattern_changed_during_attempt": boolean,
+  "recovery_source": "<recovery_source>",
+  "core_idea_correct": boolean,
+  "code_compiles": boolean,
+  "passes_obvious_cases": boolean,
+  "passes_edge_cases": boolean,
+  "failure_stage": "<failure_stage>",
+  "implementation_category": "<implementation_category>",
+  "implementation_specific_error": "<implementation_specific_error>",
+  "secondary_failures": [{"stage": "<failure_stage>", "category": "<implementation_category or unknown>", "specific_error": "<implementation_specific_error or unknown>"}],
+  "confidence": 0.0,
+  "evidence": ["short bullet with concrete evidence"],
+  "summary": "One sentence max."
+}`;
+
+/** Map structured failure_stage to legacy FailureMode */
+function mapFailureStage(stage: string): FailureMode {
+  switch (stage) {
+    case 'no_failure': return 'CLEAN';
+    case 'pattern_recognition': return 'RECOGNITION';
+    case 'problem_understanding': return 'RECOGNITION';
+    case 'approach_design': return 'APPROACH';
+    case 'implementation': return 'IMPLEMENTATION';
+    case 'debugging': return 'DEBUGGING';
+    case 'optimization': return 'OPTIMIZATION';
+    case 'unknown': return 'UNKNOWN';
+    default: return 'UNKNOWN';
+  }
+}
+
+/** Map structured response to the legacy DiagnosisResult + new fields */
+function mapStructuredToDiagnosisResult(
+  raw: StructuredDiagnosisResponse,
+  problem: Problem,
+  ruleIssues: string[],
+): DiagnosisResult {
+  const patternCorrect = raw.pattern_outcome === 'correct_immediately' ||
+    raw.pattern_outcome === 'corrected_during_attempt' ||
+    raw.pattern_outcome === 'hybrid_pattern';
+
+  return {
+    patternCorrect,
+    correctPattern: problem.pattern,
+    approachAssessment: raw.summary,
+    codeIssues: ruleIssues.length > 0 ? ruleIssues : [],
+    failureMode: mapFailureStage(raw.failure_stage),
+    lesson: raw.evidence.length > 0 ? raw.evidence[0] : raw.summary,
+    optimalApproach: problem.optimalApproach,
+    structuredDiagnosis: raw,
+  };
+}
+
 export async function analyzeSolution(
   problem: Problem,
   attempt: Omit<ProblemAttempt, 'failureMode' | 'aiDiagnosis'> & { tutorMessages?: number; tutorTranscript?: TutorMessage[] },
@@ -270,107 +380,49 @@ export async function analyzeSolution(
   }
 
   const apiKey = getApiKey();
-  // apiKey can be null for free trial — callClaude handles routing
-
-  const timeMinutes = Math.round(attempt.timeSpent / 60);
   const historySummary = buildHistorySummary(history);
-  const totalCount = history.length + 1;
 
   // Scratchpad metrics line
   const scratchLine = attempt.scratchpadMetrics
     ? '\n' + formatMetricsForPrompt(attempt.scratchpadMetrics)
     : '';
 
-  let contextNote = '';
-  if (totalCount <= 3) {
-    contextNote = `\nThis is problem ${totalCount}/3 of the user's first session. After problem 3, you will generate a preliminary diagnostic profile.`;
-  }
-
   // Rule engine pre-detected code issues
-  const ruleIssues = rules.diagnosis.codeIssues.length > 0
-    ? `\nPRE-DETECTED CODE ISSUES: ${rules.diagnosis.codeIssues.join('; ')}`
-    : '';
+  const ruleIssues = rules.diagnosis.codeIssues;
 
-  let prompt: string;
+  // Build the structured user message with ALL available fields
+  const tutorTranscriptStr = attempt.tutorTranscript && attempt.tutorTranscript.length > 0
+    ? JSON.stringify(attempt.tutorTranscript)
+    : 'none';
 
-  const hasCode = attempt.code && attempt.code.trim().length > 0 &&
-    attempt.code.split('\n').length > 7;
-
-  if (rules.shortPrompt) {
-    // Short prompt for solved+accepted+correct pattern — just look for optimization opportunities
-    prompt = `Quick review of a correctly-solved LeetCode problem.
-
-PROBLEM: ${problem.title} (#${problem.lcNumber})
-CORRECT PATTERN: ${problem.pattern}
-TIME SPENT: ${timeMinutes} minutes
-RESULT: Accepted${scratchLine}${ruleIssues}
-
-USER'S CODE (C++):
-${attempt.code}
-
-Respond in this exact JSON format:
-{
-  "patternCorrect": true,
-  "correctPattern": "${problem.pattern}",
-  "approachAssessment": "1-2 sentences. Talk to them directly — what did you do well, what could be tighter.",
-  "codeIssues": ["For each issue: what you wrote, what it should be, and why — one plain sentence."],
-  "failureMode": "CLEAN",
-  "lesson": "One sentence takeaway.",
-  "optimalApproach": "1 sentence. Any improvement over what they wrote, or confirm it's optimal."${hasCode ? `,
-  "correctedCode": "Their code with only the broken/suboptimal parts fixed. Add // FIXED: comment on each changed line. If code is fine, omit this field."` : ''}
-}
-JSON only. No markdown.`;
-  } else {
-    // Full prompt
-    prompt = `Analyze this LeetCode practice attempt. Talk like a smart friend explaining over coffee — use "you" a lot, short sentences, and if they made a dumb mistake say it plainly but explain WHY.
-
-${historySummary ? historySummary + '\n' : ''}PROBLEM: ${problem.title} (#${problem.lcNumber})
-CONSTRAINTS: ${problem.constraints}
-CORRECT PATTERN: ${problem.pattern}
-OPTIMAL APPROACH: ${problem.optimalApproach}
-
-USER'S CLASSIFICATION: ${attempt.userPattern}
-USER'S PLANNED APPROACH: ${attempt.userApproach}
-USER'S EXPECTED COMPLEXITY: ${attempt.expectedTimeComplexity} time, ${attempt.expectedSpaceComplexity} space
-TIME SPENT: ${attempt.timeSpent} seconds (${timeMinutes} minutes)
-RESULT: ${attempt.result}
-WHERE STUCK: ${attempt.stuckAt.join(', ') || 'N/A'}
-LEETCODE RESULT: ${attempt.leetcodeResult}${scratchLine}${ruleIssues}
-
-${attempt.tutorMessages && attempt.tutorMessages > 0 ? `TUTOR USAGE: User sent ${attempt.tutorMessages} messages to the tutor during solving.
-TUTOR TRANSCRIPT:
-${(attempt.tutorTranscript || []).map(m => `${m.role.toUpperCase()}: ${m.content}`).join('\n')}
-` : ''}USER'S SCRATCH NOTES:
-${attempt.scratchNotes || '(none)'}
-
-USER'S CODE (C++):
-${attempt.code || '(no code submitted)'}
-
-Respond in this exact JSON format:
-{
-  "patternCorrect": boolean,
-  "correctPattern": "string",
-  "approachAssessment": "2-3 sentences max. Talk directly to the user. Was your approach right? What was the key insight you got or missed?",
-  "codeIssues": ["For each issue: what you wrote, what it should be, and why — one plain sentence each."],
-  "failureMode": "RECOGNITION|APPROACH|IMPLEMENTATION|DEBUGGING|OPTIMIZATION|TIME|CLEAN",
-  "lesson": "One sentence. The single most important takeaway. Talk to them directly.",
-  "optimalApproach": "2-3 sentences. The ideal strategy you should have used."${hasCode ? `,
-  "correctedCode": "Minimal corrected version of the user's code. Only change what's broken. Add // FIXED: comment on each changed line. If no code was submitted or code is correct, omit this field entirely."` : ''}
-}
-
-WATCH FOR: pointer/index logic errors, variable shadowing, off-by-one errors, edge case misses. Reference patterns from their history if relevant (e.g., "This is the Nth time you've misclassified X as Y").
-Be direct and casual but precise. No corporate speak.${contextNote}`;
-  }
+  const prompt = `${historySummary ? historySummary + '\n\n' : ''}problem_title: ${problem.title} (#${problem.lcNumber})
+problem_description: ${problem.description}
+constraints: ${problem.constraints}
+canonical_pattern: ${problem.pattern}
+expected_solution_summary: ${problem.optimalApproach}
+user_initial_pattern_guess: ${attempt.userPattern}
+user_revised_pattern_guess: none
+user_planned_approach: ${attempt.userApproach}
+user_expected_complexity: ${attempt.expectedTimeComplexity} time, ${attempt.expectedSpaceComplexity} space
+user_notes: ${attempt.scratchNotes || 'none'}${scratchLine}
+user_code: ${attempt.code || 'none'}
+tutor_transcript: ${tutorTranscriptStr}
+observed_test_results: ${ruleIssues.length > 0 ? ruleIssues.join('; ') : 'no runs'}
+time_spent_seconds: ${attempt.timeSpent}
+result: ${attempt.result}
+where_stuck: ${attempt.stuckAt.join(', ') || 'N/A'}
+leetcode_result: ${attempt.leetcodeResult}`;
 
   const text = await callClaude(
     apiKey,
-    'You are a sharp, direct LeetCode coach. Write like a smart friend explaining over coffee — use "you" a lot, short sentences. If they made a dumb mistake, say it plainly but explain WHY. Respond ONLY in valid JSON. No markdown, no backticks, no preamble.',
+    DIAGNOSIS_SYSTEM_PROMPT,
     prompt,
     rules.maxTokens,
     MODEL_DIAGNOSIS,
   );
 
-  return parseJSON<DiagnosisResult>(text);
+  const raw = parseJSON<StructuredDiagnosisResponse>(text);
+  return mapStructuredToDiagnosisResult(raw, problem, ruleIssues);
 }
 
 export async function generateProfile(

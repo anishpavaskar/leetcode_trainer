@@ -43,6 +43,11 @@ export interface AiDiagnosis {
   failureMode?: FailureMode;
   lesson?: string;
   optimalApproach?: string;
+  structuredDiagnosis?: {
+    pattern_outcome?: string;
+    recovery_source?: string;
+    [key: string]: unknown;
+  };
 }
 
 export interface ScratchpadMetrics {
@@ -282,6 +287,8 @@ function getK(attemptCount: number): number {
 function scoreAttempt(problem: RecurseProblem, difficulty: Difficulty): number {
   const { result, failureMode, timeSpent, leetcodeResult } = problem;
   const patternCorrect = problem.aiDiagnosis?.patternCorrect ?? true;
+  const patternOutcome = problem.aiDiagnosis?.structuredDiagnosis?.pattern_outcome;
+  const recoverySource = problem.aiDiagnosis?.structuredDiagnosis?.recovery_source;
 
   let score: number;
 
@@ -300,6 +307,19 @@ function scoreAttempt(problem: RecurseProblem, difficulty: Difficulty): number {
     score = 0.05;
   } else {
     score = 0.10;
+  }
+
+  // Pattern outcome modifier (v2 structured diagnosis)
+  // Overrides the legacy patternCorrect binary when available
+  if (patternOutcome) {
+    if (patternOutcome === 'corrected_during_attempt' && recoverySource === 'self') {
+      score *= 0.90; // mild penalty — you caught it yourself
+    } else if (patternOutcome === 'corrected_after_hint') {
+      score *= 0.75; // needed help to correct
+    } else if (patternOutcome === 'never_corrected') {
+      score *= 0.70; // same as legacy wrong-pattern penalty
+    }
+    // correct_immediately: no penalty (default behavior)
   }
 
   // Time modifier (only for solves — penalizing time on failures is cruel)

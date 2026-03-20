@@ -14,6 +14,7 @@
  */
 
 import type { ProblemAttempt, Problem } from '../types';
+import { getDependencyMultiplier, getTutorDependency } from './tutorDependency';
 
 // ─── Types ──────────────────────────────────────────────────────
 
@@ -154,6 +155,8 @@ interface InternalAttempt {
   scratchNotes: string;
   failureMode: EloFailureMode;
   aiDiagnosis?: { patternCorrect: boolean; [key: string]: unknown } | null;
+  tutorMessages: number;
+  tutorDependencyMultiplier: number;
 }
 
 function adaptAttempt(attempt: ProblemAttempt): InternalAttempt {
@@ -176,6 +179,10 @@ function adaptAttempt(attempt: ProblemAttempt): InternalAttempt {
     aiDiagnosis: attempt.aiDiagnosis ? {
       patternCorrect: attempt.aiDiagnosis.patternCorrect,
     } : null,
+    tutorMessages: attempt.tutorMessages ?? 0,
+    tutorDependencyMultiplier: getDependencyMultiplier(
+      attempt.tutorDependency ?? getTutorDependency(attempt.tutorMessages ?? 0, attempt.result),
+    ),
   };
 }
 
@@ -209,6 +216,9 @@ function scoreAttempt(problem: InternalAttempt, difficulty: Difficulty): number 
     if (ratio < CONFIG.FAST_THRESHOLD)      score += CONFIG.FAST_BONUS;
     else if (ratio > CONFIG.SLOW_THRESHOLD) score += CONFIG.SLOW_PENALTY;
   }
+
+  // Tutor dependency modifier
+  score *= problem.tutorDependencyMultiplier;
 
   return Math.max(0, Math.min(1.1, score));
 }
