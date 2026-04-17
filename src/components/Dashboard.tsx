@@ -4,6 +4,8 @@ import { getSessions, getDiagnosticProfile, isStorageNearFull, exportAllData, im
 import { getPercentile } from '../lib/elo';
 import type { EloRatingSystem, RatingResult, TrajectoryPoint, Diagnostics } from '../lib/elo';
 import { generateRatingCard, copyRatingImage, downloadRatingImage, pickRoastLine } from '../lib/shareRating';
+import { getTelemetryEvents } from '../lib/telemetry';
+import { analyzeTelemetryBehavior, type TelemetryBehaviorAnalysis } from '../lib/telemetryAnalysis';
 import { analyzeFromSessions } from '../lib/confusion-matrix';
 import { computeIndependenceStats, type IndependenceStats } from '../lib/tutorDependency';
 import type { ConfusionMatrix, ThinkingTraceAnalysis, ThinkingTrace, ThinkingStep } from '../lib/confusion-matrix';
@@ -90,6 +92,7 @@ export default function Dashboard({ eloSystem }: DashboardProps) {
   const eloTrajectory = eloSystem.getTrajectory();
   const eloDiagnostics = eloSystem.getDiagnostics();
   const eloRecommended = eloSystem.getRecommendedRange();
+  const behaviorAnalysis = analyzeTelemetryBehavior(getTelemetryEvents());
 
   const fullDiag = allAttempts.length >= 5 ? analyzeFromSessions(allSessions) : null;
   const confusion = fullDiag?.confusion ?? null;
@@ -124,6 +127,9 @@ export default function Dashboard({ eloSystem }: DashboardProps) {
         {independence.total >= 3 && (
           <IndependenceCard independence={independence} sessions={allSessions} />
         )}
+
+        {/* ═══ S3c: BEHAVIOR SIGNALS ═══ */}
+        <BehaviorSignalsCard behavior={behaviorAnalysis} />
 
         {/* ═══ S4: RECOMMENDED PRACTICE ═══ */}
         <RecommendedPractice ranges={eloRecommended} />
@@ -570,6 +576,106 @@ function IndependenceCard({ independence, sessions }: { independence: Independen
 
       {trend && (
         <div className="text-xs text-text-secondary mt-2">{trend}</div>
+      )}
+    </div>
+  );
+}
+
+// ═══════════════════════════════════════════════════════════════════
+//  S3c: BEHAVIOR SIGNALS
+// ═══════════════════════════════════════════════════════════════════
+
+function formatSeconds(seconds: number | null): string {
+  if (seconds === null) return '\u2014';
+  if (seconds < 60) return `${seconds}s`;
+  const mins = Math.floor(seconds / 60);
+  const secs = seconds % 60;
+  return secs === 0 ? `${mins}m` : `${mins}m ${secs}s`;
+}
+
+function metricColor(value: number | null, goodWhenHigh: boolean): string {
+  if (value === null) return 'text-text-muted';
+  if (goodWhenHigh) {
+    if (value >= 65) return 'text-success';
+    if (value >= 40) return 'text-warning';
+    return 'text-failure';
+  }
+  if (value <= 2) return 'text-success';
+  if (value <= 4) return 'text-warning';
+  return 'text-failure';
+}
+
+function durationColor(seconds: number | null, slowIsGood = true): string {
+  if (seconds === null) return 'text-text-muted';
+  if (slowIsGood) {
+    if (seconds >= 90) return 'text-success';
+    if (seconds >= 30) return 'text-warning';
+    return 'text-failure';
+  }
+  if (seconds <= 180) return 'text-success';
+  if (seconds <= 360) return 'text-warning';
+  return 'text-failure';
+}
+
+function BehaviorSignalsCard({ behavior }: { behavior: TelemetryBehaviorAnalysis }) {
+  return (
+    <div className={CARD}>
+      <div className="flex items-baseline justify-between gap-3 mb-4">
+        <div className={SECTION}>Behavior Signals</div>
+        <span className="text-[10px] text-text-muted tabular-nums">
+          {behavior.completedAttempts} tracked attempts
+        </span>
+      </div>
+
+      {behavior.completedAttempts === 0 ? (
+        <p className="text-xs text-text-muted">
+          Telemetry is live. Complete a fresh attempt to start unlocking behavior signals.
+        </p>
+      ) : (
+        <>
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-5">
+            <MiniStat
+              label="Think Before Code"
+              value={behavior.thinkBeforeCodeRate !== null ? `${behavior.thinkBeforeCodeRate}%` : '\u2014'}
+              color={metricColor(behavior.thinkBeforeCodeRate, true)}
+              suffix=" (60s+)"
+            />
+            <MiniStat
+              label="Time To Edit"
+              value={formatSeconds(behavior.medianTimeToFirstEditSeconds)}
+              color={durationColor(behavior.medianTimeToFirstEditSeconds, true)}
+            />
+            <MiniStat
+              label="Time To First Run"
+              value={formatSeconds(behavior.medianTimeToFirstRunSeconds)}
+              color={durationColor(behavior.medianTimeToFirstRunSeconds, false)}
+            />
+            <MiniStat
+              label="Runs / Attempt"
+              value={behavior.avgRunsPerAttempt !== null ? `${behavior.avgRunsPerAttempt}` : '\u2014'}
+              color={metricColor(behavior.avgRunsPerAttempt, false)}
+              suffix={behavior.avgHintsPerAttempt !== null ? ` (${behavior.avgHintsPerAttempt} hints)` : undefined}
+            />
+          </div>
+
+          <div className="flex items-center gap-2 text-[12px] text-text-muted mb-4">
+            <span className={`w-2 h-2 rounded-full ${metricColor(behavior.hintEscalationRate, false) === 'text-failure' ? 'bg-failure' : metricColor(behavior.hintEscalationRate, false) === 'text-warning' ? 'bg-warning' : 'bg-success'}`} />
+            Tutor used in{' '}
+            <span className={rateColor(100 - (behavior.hintEscalationRate ?? 0), [30, 60])}>
+              {behavior.hintEscalationRate !== null ? `${behavior.hintEscalationRate}%` : '\u2014'}
+            </span>
+            {' '}of tracked attempts
+          </div>
+
+          <div className="space-y-2.5">
+            {behavior.insights.map((insight, i) => (
+              <div key={i} className="flex items-start gap-2.5">
+                <span className="w-2 h-2 rounded-full mt-1.5 shrink-0 bg-accent" />
+                <span className="text-[13px] text-text-secondary leading-[1.6]">{insight}</span>
+              </div>
+            ))}
+          </div>
+        </>
       )}
     </div>
   );

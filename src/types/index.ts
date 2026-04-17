@@ -169,6 +169,28 @@ export interface TutorMessage {
   content: string;
 }
 
+export type AttemptTelemetryEventType =
+  | 'attempt_started'
+  | 'classify_submitted'
+  | 'first_edit'
+  | 'run_clicked'
+  | 'first_run'
+  | 'hint_requested'
+  | 'attempt_completed';
+
+export interface AttemptTelemetryEvent {
+  eventId: string;
+  eventType: AttemptTelemetryEventType;
+  attemptId: string;
+  sessionId: string;
+  problemId: string;
+  problemLcNumber: number;
+  sessionMode: 'normal' | 'drill' | 'retry';
+  phase: AppPhase;
+  timestamp: string;
+  payload: Record<string, unknown>;
+}
+
 export interface Session {
   sessionId: string;
   date: string;

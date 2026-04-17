@@ -1,5 +1,5 @@
 import { useState, useCallback, useRef, useEffect } from 'react';
-import type { Problem, TutorMessage } from '../types';
+import type { AttemptTelemetryEventType, Problem, TutorMessage } from '../types';
 import CodeEditor from './CodeEditor';
 import Timer from './Timer';
 import ProblemDescription from './ProblemDescription';
@@ -18,9 +18,15 @@ interface SolvePhaseProps {
     scratchNotes: string;
     tutorMessages: number;
     tutorTranscript: TutorMessage[];
+    runCount: number;
+    hadRun: boolean;
   }) => void;
   timerDuration?: number;
   initialNotes?: string;
+  onTelemetryEvent?: (
+    eventType: AttemptTelemetryEventType,
+    payload?: Record<string, unknown>,
+  ) => void;
 }
 
 const MIN_COL_PX = 180;
@@ -99,7 +105,13 @@ function useColumnResize(
   return { cols, handleDragStart };
 }
 
-export default function SolvePhase({ problem, onComplete, timerDuration = 1800, initialNotes = '' }: SolvePhaseProps) {
+export default function SolvePhase({
+  problem,
+  onComplete,
+  timerDuration = 1800,
+  initialNotes = '',
+  onTelemetryEvent,
+}: SolvePhaseProps) {
   const { code: starterCode } = useProblemStarterCode({
     id: problem.lcNumber,
     title: problem.title,
@@ -140,6 +152,7 @@ export default function SolvePhase({ problem, onComplete, timerDuration = 1800, 
   const [codeChangedSinceRun, setCodeChangedSinceRun] = useState(false);
   const codeAtLastRun = useRef<string | null>(null);
   const outputDragging = useRef(false);
+  const firstEditTracked = useRef(false);
 
   const relativeTime = useRelativeTime(runTimestamp);
 
@@ -162,11 +175,19 @@ export default function SolvePhase({ problem, onComplete, timerDuration = 1800, 
 
   // Track code changes after a run
   const handleCodeChange = useCallback((newCode: string) => {
+    if (!firstEditTracked.current) {
+      firstEditTracked.current = true;
+      onTelemetryEvent?.('first_edit', {
+        codeLength: newCode.length,
+        elapsedSeconds: elapsed,
+        activeTab: centerTab,
+      });
+    }
     setCode(newCode);
     if (codeAtLastRun.current !== null && newCode !== codeAtLastRun.current) {
       setCodeChangedSinceRun(true);
     }
-  }, []);
+  }, [centerTab, elapsed, onTelemetryEvent]);
 
   const handleTick = useCallback((remaining: number) => {
     setElapsed(timerDuration - remaining);
@@ -177,14 +198,18 @@ export default function SolvePhase({ problem, onComplete, timerDuration = 1800, 
       code, timeSpent: timerDuration, result: 'timed_out', scratchNotes: notes,
       tutorMessages: tutorMessages.filter(m => m.role === 'user').length,
       tutorTranscript: tutorMessages,
+      runCount,
+      hadRun: hasRun,
     });
-  }, [code, notes, timerDuration, onComplete, tutorMessages]);
+  }, [code, notes, timerDuration, onComplete, tutorMessages, runCount, hasRun]);
 
   const submit = (result: 'solved' | 'stuck' | 'skipped') => {
     onComplete({
       code, timeSpent: elapsed, result, scratchNotes: notes,
       tutorMessages: tutorMessages.filter(m => m.role === 'user').length,
       tutorTranscript: tutorMessages,
+      runCount,
+      hadRun: hasRun,
     });
   };
 
@@ -269,6 +294,22 @@ export default function SolvePhase({ problem, onComplete, timerDuration = 1800, 
 
   const handleRun = async () => {
     const thisRunId = ++runIdRef.current;
+    const nextRunCount = runCount + 1;
+    onTelemetryEvent?.('run_clicked', {
+      runIndex: nextRunCount,
+      codeLength: code.length,
+      elapsedSeconds: elapsed,
+      hasPreviousRun: hasRun,
+      tutorMessagesUsed: tutorUserCount,
+    });
+    if (!hasRun) {
+      onTelemetryEvent?.('first_run', {
+        runIndex: nextRunCount,
+        codeLength: code.length,
+        elapsedSeconds: elapsed,
+        tutorMessagesUsed: tutorUserCount,
+      });
+    }
     setRunning(true);
     setExecError(null);
     setExecResult(null);
@@ -488,6 +529,14 @@ export default function SolvePhase({ problem, onComplete, timerDuration = 1800, 
                 currentCode={code}
                 messages={tutorMessages}
                 onMessagesChange={setTutorMessages}
+                onUserMessage={(text) => {
+                  onTelemetryEvent?.('hint_requested', {
+                    messageLength: text.trim().length,
+                    userMessageCount: tutorUserCount + 1,
+                    elapsedSeconds: elapsed,
+                    codeLength: code.length,
+                  });
+                }}
               />
             </div>
           )}

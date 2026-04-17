@@ -1,6 +1,7 @@
 import { useState, useCallback, useEffect, useRef } from 'react';
 import type {
   AppPhase,
+  AttemptTelemetryEventType,
   Problem,
   ProblemAttempt,
   Session,
@@ -16,6 +17,7 @@ import { selectNextProblem } from './lib/problemSelector';
 import { analyzeSolution, generateProfile } from './lib/claude';
 import { EloRatingSystem, loadEloSystem, saveEloSystem } from './lib/elo';
 import { inferPatternFromTags } from './lib/patternInference';
+import { recordTelemetryEvent } from './lib/telemetry';
 import { getTutorDependency } from './lib/tutorDependency';
 import { problems } from './data/problems';
 import { supabase, isSupabaseConfigured } from './lib/supabaseClient';
@@ -36,8 +38,8 @@ import RandomTab from './components/RandomTab';
 import type { LibraryProblem } from './data/libraryProblems';
 import type { User } from '@supabase/supabase-js';
 
-function generateId(): string {
-  return `session-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+function generateId(prefix = 'session'): string {
+  return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 }
 
 function inSessionCheck(phase: AppPhase): boolean {
@@ -50,6 +52,7 @@ export default function App() {
   const [phase, setPhase] = useState<AppPhase>('DASHBOARD');
   const [session, setSession] = useState<Session | null>(null);
   const [currentProblem, setCurrentProblem] = useState<Problem | null>(null);
+  const [currentAttemptId, setCurrentAttemptId] = useState<string | null>(null);
   const [problemIndex, setProblemIndex] = useState(0);
   const [showSettings, setShowSettings] = useState(false);
   const [sessionTarget, setSessionTarget] = useState<number | null>(null);
@@ -156,6 +159,8 @@ export default function App() {
     code: string;
     timeSpent: number;
     result: 'solved' | 'stuck' | 'timed_out' | 'skipped';
+    runCount: number;
+    hadRun: boolean;
   } | null>(null);
 
   // Scratch notes carried across phases
@@ -195,9 +200,52 @@ export default function App() {
     setRetryInfo(null);
   };
 
+  const beginAttempt = useCallback((
+    problem: Problem,
+    targetSession: Session,
+    mode: 'normal' | 'drill' | 'retry',
+    context?: Record<string, unknown>,
+  ) => {
+    const attemptId = generateId('attempt');
+    setCurrentAttemptId(attemptId);
+    recordTelemetryEvent({
+      eventType: 'attempt_started',
+      attemptId,
+      sessionId: targetSession.sessionId,
+      problemId: problem.id,
+      problemLcNumber: problem.lcNumber,
+      sessionMode: mode,
+      phase: 'CLASSIFY',
+      payload: {
+        problemTitle: problem.title,
+        difficulty: problem.difficulty,
+        pattern: problem.pattern,
+        elo: problem.elo ?? null,
+        ...context,
+      },
+    });
+  }, []);
+
+  const emitTelemetry = useCallback((
+    eventType: AttemptTelemetryEventType,
+    payload: Record<string, unknown> = {},
+  ) => {
+    if (!currentAttemptId || !session || !currentProblem) return;
+    recordTelemetryEvent({
+      eventType,
+      attemptId: currentAttemptId,
+      sessionId: session.sessionId,
+      problemId: currentProblem.id,
+      problemLcNumber: currentProblem.lcNumber,
+      sessionMode,
+      phase,
+      payload,
+    });
+  }, [currentAttemptId, currentProblem, phase, session, sessionMode]);
+
   const startSessionWith = (queue: Problem[], mode: 'normal' | 'drill' | 'retry', plan?: { planId: string; planName: string }) => {
     const newSession: Session = {
-      sessionId: generateId(),
+      sessionId: generateId('session'),
       date: new Date().toISOString().split('T')[0],
       problems: [],
     };
@@ -209,6 +257,10 @@ export default function App() {
     setProblemIndex(1);
     setPlanContext(plan ?? null);
     resetProblemState();
+    beginAttempt(queue[0], newSession, mode, {
+      planId: plan?.planId ?? null,
+      planName: plan?.planName ?? null,
+    });
     setPhase('CLASSIFY');
   };
 
@@ -221,6 +273,7 @@ export default function App() {
       saveSession(session);
       saveEloSystem(eloSystem);
       setSession(null);
+      setCurrentAttemptId(null);
       setSessionTarget(null);
       setSessionMode('normal');
       setProblemQueue([]);
@@ -260,10 +313,14 @@ export default function App() {
     }
 
     setCurrentProblem(problem);
+    beginAttempt(problem, session, sessionMode, {
+      retryDate: retryInfo?.date ?? null,
+      retryFailureMode: retryInfo?.failureMode ?? null,
+    });
     setProblemIndex(prev => prev + 1);
     resetProblemState();
     setPhase('CLASSIFY');
-  }, [session, sessionTarget, problemQueue, sessionMode]);
+  }, [beginAttempt, session, sessionTarget, problemQueue, sessionMode, retryInfo]);
 
   // Global Esc handler — close settings if open
   useEffect(() => {
@@ -282,6 +339,13 @@ export default function App() {
   };
 
   const handleClassifySubmit = (data: typeof classifyData & { scratchNotes?: string }) => {
+    emitTelemetry('classify_submitted', {
+      selectedPattern: data?.userPattern ?? null,
+      expectedTimeComplexity: data?.expectedTimeComplexity ?? null,
+      expectedSpaceComplexity: data?.expectedSpaceComplexity ?? null,
+      approachLength: data?.userApproach?.trim().length ?? 0,
+      scratchNotesLength: data?.scratchNotes?.length ?? scratchNotes.length,
+    });
     setClassifyData(data);
     if (data?.scratchNotes !== undefined) handleScratchNotesChange(data.scratchNotes);
     setPhase('SOLVE');
@@ -295,6 +359,15 @@ export default function App() {
     setTutorData({ tutorMessages: data.tutorMessages ?? 0, tutorTranscript: data.tutorTranscript ?? [] });
     if (data.scratchNotes !== undefined) handleScratchNotesChange(data.scratchNotes);
     if (data.result === 'skipped') {
+      emitTelemetry('attempt_completed', {
+        result: 'skipped',
+        timeSpent: data.timeSpent,
+        runCount: data.runCount,
+        hadRun: data.hadRun,
+        tutorMessages: data.tutorMessages ?? 0,
+        leetcodeResult: "Didn't Submit",
+        stuckAt: [],
+      });
       // Skip debrief/diagnosis for skipped problems
       const attempt: ProblemAttempt = {
         problemId: currentProblem!.id,
@@ -442,6 +515,15 @@ export default function App() {
     leetcodeResult: LeetCodeResult;
     notes: string;
   }) => {
+    emitTelemetry('attempt_completed', {
+      result: data.result,
+      stuckAt: data.stuckAt,
+      leetcodeResult: data.leetcodeResult,
+      timeSpent: solveData?.timeSpent ?? 0,
+      runCount: solveData?.runCount ?? 0,
+      hadRun: solveData?.hadRun ?? false,
+      tutorMessages: tutorData.tutorMessages,
+    });
     setLastDebriefData(data);
     runDiagnosis(data);
   };
@@ -458,6 +540,7 @@ export default function App() {
       saveEloSystem(eloSystem);
     }
     setSession(null);
+    setCurrentAttemptId(null);
     setSessionTarget(null);
     setSessionMode('normal');
     setProblemQueue([]);
@@ -675,7 +758,12 @@ export default function App() {
           <ClassifyPhase problem={currentProblem} onSubmit={handleClassifySubmit} scratchNotes={scratchNotes} onNotesChange={handleScratchNotesChange} retryInfo={retryInfo} />
         )}
         {phase === 'SOLVE' && currentProblem && (
-          <SolvePhase problem={currentProblem} onComplete={handleSolveComplete} initialNotes={scratchNotes} />
+          <SolvePhase
+            problem={currentProblem}
+            onComplete={handleSolveComplete}
+            initialNotes={scratchNotes}
+            onTelemetryEvent={emitTelemetry}
+          />
         )}
         {phase === 'DEBRIEF' && solveData && (
           <DebriefPhase result={solveData.result} onSubmit={handleDebriefSubmit} />
@@ -783,4 +871,3 @@ function triggerProfileGeneration(
       onError?.(err instanceof Error ? err.message : 'Profile generation failed');
     });
 }
-

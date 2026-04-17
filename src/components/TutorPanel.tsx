@@ -10,9 +10,16 @@ interface TutorPanelProps {
   currentCode: string;
   messages: TutorMessage[];
   onMessagesChange: (messages: TutorMessage[]) => void;
+  onUserMessage?: (text: string) => void;
 }
 
-export default function TutorPanel({ problem, currentCode, messages, onMessagesChange }: TutorPanelProps) {
+export default function TutorPanel({
+  problem,
+  currentCode,
+  messages,
+  onMessagesChange,
+  onUserMessage,
+}: TutorPanelProps) {
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -45,6 +52,7 @@ export default function TutorPanel({ problem, currentCode, messages, onMessagesC
     if (inputRef.current) inputRef.current.style.height = '40px';
     setError(null);
     const updated: TutorMessage[] = [...messages, { role: 'user', content: text }];
+    onUserMessage?.(text);
     onMessagesChange(updated);
     setLoading(true);
 

@@ -1,4 +1,5 @@
 import type { Session, ProblemAttempt, StudyPlan } from '../types';
+import { getTelemetryEvents, mergeTelemetryEvents } from './telemetry';
 import { ensureTutorDependency } from './tutorDependency';
 
 const SESSIONS_KEY = 'leetcode-trainer-sessions';
@@ -142,6 +143,7 @@ export function exportAllData(): string {
     sessions: getSessions(),
     profile: getDiagnosticProfile(),
     eloSystem,
+    telemetryEvents: getTelemetryEvents(),
     exportedAt: new Date().toISOString(),
   }, null, 2);
 }
@@ -240,6 +242,10 @@ export function importData(json: string): { sessions: number; problems: number }
     if (!existing) {
       localStorage.setItem('recurse-elo-system', JSON.stringify(data.eloSystem));
     }
+  }
+
+  if (Array.isArray(data.telemetryEvents)) {
+    mergeTelemetryEvents(data.telemetryEvents);
   }
 
   const newProblems = newSessions.reduce((sum, s) => sum + s.problems.length, 0);
