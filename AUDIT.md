@@ -4,6 +4,17 @@
 **Auditor:** Claude (code-analyzer agent)
 **Commit scope:** All files in repository as of audit date
 
+## Progress Update (2026-04-20)
+
+This audit was written before the current stabilization/refactor pass. The following items have now been completed and should be treated as the current repo status:
+
+- `npm run lint` passes after a React correctness cleanup across the solve flow, timer, and data hooks.
+- `npm run build` passes.
+- The shared solve shell has been extracted into `src/components/SolveWorkspace.tsx`.
+- Shared execution/editor infrastructure now lives in `src/hooks/useCodeRunner.ts` and `src/hooks/useEditableCode.ts`.
+- `SolvePhase.tsx` and `LibrarySolve.tsx` are no longer near-clones; they are now thin mode-specific wrappers over the shared solve workspace.
+- A retry metadata bug in `App.tsx` was fixed, and invalid whitespace in `src/data/problems.ts` was cleaned up.
+
 ---
 
 ## A. ARCHITECTURE OVERVIEW
@@ -43,12 +54,13 @@ leetcode_trainer/
     components/
       ApiKeySetup.tsx    -- Landing page / API key entry / free trial
       ClassifyPhase.tsx  -- Pattern classification form
-      SolvePhase.tsx     -- 3-column IDE (problem + editor + tutor)
+      SolvePhase.tsx     -- Session solve wrapper around shared SolveWorkspace
+      SolveWorkspace.tsx -- Shared solve shell (layout, tutor, output, tabs)
       DebriefPhase.tsx   -- Post-solve self-assessment
       DiagnosisPhase.tsx -- AI diagnosis display + thinking trace
       Dashboard.tsx      -- Stats, ELO card, analytics, session history
       Library.tsx        -- Browse all 3,864 LC problems
-      LibrarySolve.tsx   -- Standalone solve view for library problems
+      LibrarySolve.tsx   -- Library solve wrapper around shared SolveWorkspace
       SessionSetup.tsx   -- Pre-session config (random/pick/drill modes)
       RetryPicker.tsx    -- Select failed problems to retry
       SessionLog.tsx     -- Collapsible bottom bar showing session progress
@@ -64,6 +76,8 @@ leetcode_trainer/
       starterCode.ts     -- 151 curated C++ starter code templates
     hooks/
       useDraggable.ts    -- Generic drag-to-resize hook
+      useCodeRunner.ts   -- Shared code execution/output state machine
+      useEditableCode.ts -- Shared starter-code/draft-code sync helper
       useProblemDescription.ts -- Fetch/cache problem descriptions
       useProblemStarterCode.ts -- Fetch/cache starter code
     lib/
@@ -198,7 +212,7 @@ State flows entirely through `App.tsx` via `useState`. The `phase` state variabl
 - C++ only (hardcoded language ID 54, `#include <bits/stdc++.h>` templates)
 - No stdin input field -- test cases must be hardcoded in main()
 - 30-second execution timeout, 1 retry
-- `SolvePhase` and `LibrarySolve` share ~80% identical code (massive duplication -- see Code Quality section)
+- The prior `SolvePhase` / `LibrarySolve` duplication called out in the original audit was addressed on 2026-04-20 via `SolveWorkspace`, `useCodeRunner`, and `useEditableCode`
 
 ### 5. AI Tutor (Socratic)
 
@@ -806,8 +820,9 @@ App
       EmptyState (when no data)
     Library
     LibrarySolve
-      CodeEditor
-      TutorPanel
+      SolveWorkspace
+        CodeEditor
+        TutorPanel
     SessionSetup
       RandomMode
       PickMode
@@ -816,9 +831,10 @@ App
       ProblemDescription
       PatternSelector
     SolvePhase
-      ProblemDescription
-      CodeEditor
-      TutorPanel
+      SolveWorkspace
+        ProblemDescription
+        CodeEditor
+        TutorPanel
       Timer
     DebriefPhase
     DiagnosisPhase
@@ -968,23 +984,21 @@ Weak spots:
 
 ### Duplicate Logic
 
-**Critical duplication:**
-1. `SolvePhase.tsx` (606 lines) and `LibrarySolve.tsx` (621 lines) share ~80% identical code: column resize hook, output panel, execution handling, toolbar, keyboard shortcuts. The `useColumnResize` hook is literally copy-pasted.
-2. `elo.ts` and `elo_advanced.ts` are two implementations of the same system. `elo.ts` is used by the app; `elo_advanced.ts` has additional standalone analysis functions but duplicates all core logic.
-3. `ProblemDescription` rendering logic exists in both `ProblemDescription.tsx` and `LibrarySolve.tsx` (the `DescriptionRenderer` function).
-4. `useProblemStarterCode.ts` (hook) and `starterCode.ts` (lib) overlap -- the lib version is dead code.
-5. `useProblemDescription.ts` (hook) and `problemDescription.ts` (lib) overlap -- the lib version is dead code.
+**Current duplication status:**
+1. Resolved on 2026-04-20: the old `SolvePhase.tsx` / `LibrarySolve.tsx` duplication was consolidated behind `SolveWorkspace.tsx`, `useCodeRunner.ts`, and `useEditableCode.ts`.
+2. `elo.ts` and `elo_advanced.ts` are still two implementations of the same system. `elo.ts` is used by the app; `elo_advanced.ts` has additional standalone analysis functions but duplicates all core logic.
+3. `useProblemStarterCode.ts` (hook) and `starterCode.ts` (lib) overlap -- the lib version is dead code.
+4. `useProblemDescription.ts` (hook) and `problemDescription.ts` (lib) overlap -- the lib version is dead code.
 
 ### Files That Are Too Large
 
 | File | Lines | Issue |
 |------|-------|-------|
-| `Dashboard.tsx` | 806 | Contains 10+ sub-components (EloHeroCard, PatternConfusionSection, ThinkingTraceSection, ThinkingTimeline, EmptyState, StatCard, compute functions). Should be split. |
-| `SolvePhase.tsx` | 606 | Three responsibilities: column layout, code execution, toolbar state |
-| `LibrarySolve.tsx` | 621 | Near-clone of SolvePhase |
-| `App.tsx` | 647 | All app state + routing. Acceptable for this project size but getting close to needing a state machine library. |
-| `confusion-matrix.ts` | 811 | Contains confusion matrix + thinking traces + adapters. Could be 3 files. |
-| `elo_advanced.ts` | 526 | Dead code (standalone version not used by app) |
+| `Dashboard.tsx` | 1291 | Contains 10+ sub-components and substantial analytics/rendering logic. Still the biggest split candidate in the repo. |
+| `App.tsx` | 875 | All app state + routing. Still workable, but the session state machine is getting heavy. |
+| `confusion-matrix.ts` | 810 | Contains confusion matrix + thinking traces + adapters. Could still be 3 files. |
+| `elo_advanced.ts` | 556 | Dead code (standalone version not used by app). |
+| `SolveWorkspace.tsx` | 395 | New shared solve shell. Good extraction, but it should stay generic and avoid absorbing mode-specific logic. |
 
 ### Dead Code / Unused
 

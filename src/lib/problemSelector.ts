@@ -122,7 +122,7 @@ export function selectWeaknessProblems(
   const confusion = buildConfusionMatrix(history);
 
   // Filter problems to weak patterns
-  let candidates = allProblems.filter(p => weakPatterns.includes(p.pattern));
+  const candidates = allProblems.filter(p => weakPatterns.includes(p.pattern));
 
   // Weight candidates: problems whose pattern is commonly confused with another get priority
   const weighted = candidates.map(p => {

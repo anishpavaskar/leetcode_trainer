@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, useCallback } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 interface TimerProps {
   durationSeconds: number;
@@ -30,14 +30,13 @@ export default function Timer({ durationSeconds, onTimeUp, isRunning, onTick }: 
   const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const beeped5 = useRef(false);
   const beeped1 = useRef(false);
+  const onTimeUpRef = useRef(onTimeUp);
+  const onTickRef = useRef(onTick);
 
   useEffect(() => {
-    setRemaining(durationSeconds);
-    beeped5.current = false;
-    beeped1.current = false;
-  }, [durationSeconds]);
-
-  const stableOnTimeUp = useCallback(onTimeUp, [onTimeUp]);
+    onTimeUpRef.current = onTimeUp;
+    onTickRef.current = onTick;
+  }, [onTick, onTimeUp]);
 
   useEffect(() => {
     if (!isRunning) {
@@ -48,7 +47,7 @@ export default function Timer({ durationSeconds, onTimeUp, isRunning, onTick }: 
     intervalRef.current = setInterval(() => {
       setRemaining(prev => {
         const next = prev - 1;
-        onTick?.(next);
+        onTickRef.current?.(next);
 
         // Beep at 5:00
         if (next === 300 && !beeped5.current) {
@@ -67,7 +66,7 @@ export default function Timer({ durationSeconds, onTimeUp, isRunning, onTick }: 
           beep(1400, 300);
           setTimeout(() => beep(1400, 300), 400);
           setTimeout(() => beep(1400, 500), 800);
-          stableOnTimeUp();
+          onTimeUpRef.current();
           return 0;
         }
         return next;
@@ -77,7 +76,7 @@ export default function Timer({ durationSeconds, onTimeUp, isRunning, onTick }: 
     return () => {
       if (intervalRef.current) clearInterval(intervalRef.current);
     };
-  }, [isRunning, stableOnTimeUp, onTick]);
+  }, [isRunning]);
 
   const minutes = Math.floor(remaining / 60);
   const seconds = remaining % 60;

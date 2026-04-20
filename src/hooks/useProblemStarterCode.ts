@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { starterCodes } from '../data/starterCode';
 
 const LOCAL_PREFIX = 'recurse-starter-';
@@ -27,6 +27,12 @@ interface ProblemInput {
   starterCode?: string;
 }
 
+interface StarterCodeState {
+  problemId: number;
+  status: 'idle' | 'loaded';
+  value: string | null;
+}
+
 /**
  * Unified hook for starter code.
  *
@@ -41,7 +47,7 @@ export function useProblemStarterCode(problem: ProblemInput): { code: string; lo
   const localKey = `${LOCAL_PREFIX}${problem.id}`;
   const curatedKey = `lc-${problem.id}`;
 
-  const resolveSync = (): { code: string; needsFetch: boolean } => {
+  const syncResolution = useMemo(() => {
     // 1. Provided starterCode with real test cases
     if (problem.starterCode && !problem.starterCode.includes('// Add test cases here')) {
       return { code: problem.starterCode, needsFetch: false };
@@ -61,31 +67,25 @@ export function useProblemStarterCode(problem: ProblemInput): { code: string; lo
 
     // Need async fetch — return best available for now
     return { code: curated ?? BASIC_TEMPLATE, needsFetch: true };
-  };
+  }, [curatedKey, localKey, problem.starterCode]);
+  const { code: syncCode, needsFetch } = syncResolution;
+  const [starterCodeState, setStarterCodeState] = useState<StarterCodeState>({
+    problemId: problem.id,
+    status: 'idle',
+    value: null,
+  });
+  const fetchedRef = useRef<number | null>(null);
+  const currentState = starterCodeState.problemId === problem.id
+    ? starterCodeState
+    : { problemId: problem.id, status: 'idle' as const, value: null };
 
-  const { code: syncCode, needsFetch } = resolveSync();
-  const [code, setCode] = useState(syncCode);
-  const [loading, setLoading] = useState(needsFetch);
-  const fetchedRef = useRef(false);
-  const userEditedRef = useRef(false);
-
-  // Track if user has edited (set by the consumer via returned code)
-  // We expose a stable initial code — if the fetch upgrades it, we only
-  // apply if the code hasn't been edited
   useEffect(() => {
-    if (!needsFetch) {
-      setLoading(false);
+    if (!needsFetch || currentState.status === 'loaded' || IS_LOCALHOST) {
       return;
     }
-
-    if (fetchedRef.current) return;
-    fetchedRef.current = true;
-
-    // On localhost, skip API
-    if (IS_LOCALHOST) {
-      setLoading(false);
-      return;
-    }
+    if (fetchedRef.current === problem.id) return;
+    fetchedRef.current = problem.id;
+    let cancelled = false;
 
     fetch('/api/starter', {
       method: 'POST',
@@ -99,19 +99,35 @@ export function useProblemStarterCode(problem: ProblemInput): { code: string; lo
     })
       .then(res => res.ok ? res.json() : null)
       .then(data => {
+        if (cancelled) return;
         const fetched = data?.code;
         if (fetched) {
           try { localStorage.setItem(localKey, fetched); } catch { /* quota */ }
-          if (!userEditedRef.current) {
-            setCode(fetched);
-          }
         }
+        setStarterCodeState({
+          problemId: problem.id,
+          status: 'loaded',
+          value: typeof fetched === 'string' ? fetched : null,
+        });
       })
-      .catch(() => { /* silent — user still has template */ })
-      .finally(() => setLoading(false));
-  }, [problem.id]); // eslint-disable-line react-hooks/exhaustive-deps
+      .catch(() => {
+        if (cancelled) return;
+        setStarterCodeState({
+          problemId: problem.id,
+          status: 'loaded',
+          value: null,
+        });
+      });
 
-  return { code, loading };
+    return () => {
+      cancelled = true;
+    };
+  }, [currentState.status, localKey, needsFetch, problem.difficulty, problem.id, problem.title, problem.topicTags]);
+
+  return {
+    code: currentState.value ?? syncCode,
+    loading: needsFetch && currentState.status !== 'loaded' && !IS_LOCALHOST,
+  };
 }
 
 /**

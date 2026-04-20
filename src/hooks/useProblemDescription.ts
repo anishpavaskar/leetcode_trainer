@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 
 const LOCAL_PREFIX = 'recurse-desc-';
 const IS_LOCALHOST = typeof window !== 'undefined' &&
@@ -10,6 +10,12 @@ interface ProblemInput {
   difficulty: string;
   topicTags: string;
   description?: string;
+}
+
+interface DescriptionState {
+  problemId: number;
+  status: 'idle' | 'loaded';
+  value: string | null;
 }
 
 /**
@@ -24,41 +30,33 @@ interface ProblemInput {
 export function useProblemDescription(problem: ProblemInput): { description: string; loading: boolean } {
   const localKey = `${LOCAL_PREFIX}${problem.id}`;
 
-  // Resolve synchronous value
-  const resolveSync = (): string | null => {
+  const syncValue = useMemo(() => {
     if (problem.description && problem.description.trim().length > 0) return problem.description;
     try {
       const cached = localStorage.getItem(localKey);
       if (cached) return cached;
     } catch { /* SSR or storage error */ }
     return null;
-  };
-
-  const syncValue = resolveSync();
-  const [description, setDescription] = useState<string>(syncValue ?? '');
-  const [loading, setLoading] = useState(syncValue === null);
-  const fetchedRef = useRef(false);
+  }, [localKey, problem.description]);
+  const [descriptionState, setDescriptionState] = useState<DescriptionState>({
+    problemId: problem.id,
+    status: 'idle',
+    value: null,
+  });
+  const fetchedRef = useRef<number | null>(null);
+  const currentState = descriptionState.problemId === problem.id
+    ? descriptionState
+    : { problemId: problem.id, status: 'idle' as const, value: null };
+  const needsFetch = syncValue === null && !IS_LOCALHOST;
 
   useEffect(() => {
-    // Already have it
-    if (syncValue !== null) {
-      setDescription(syncValue);
-      setLoading(false);
+    if (!needsFetch || currentState.status === 'loaded') {
       return;
     }
+    if (fetchedRef.current === problem.id) return;
+    fetchedRef.current = problem.id;
+    let cancelled = false;
 
-    // Avoid double-fetch in StrictMode
-    if (fetchedRef.current) return;
-    fetchedRef.current = true;
-
-    // On localhost, skip API call
-    if (IS_LOCALHOST) {
-      setDescription('Description not available locally. View on LeetCode.');
-      setLoading(false);
-      return;
-    }
-
-    // Fetch from API
     fetch('/api/description', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -71,19 +69,35 @@ export function useProblemDescription(problem: ProblemInput): { description: str
     })
       .then(res => res.ok ? res.json() : null)
       .then(data => {
-        const desc = data?.description;
+        if (cancelled) return;
+        const desc = typeof data?.description === 'string' ? data.description : null;
         if (desc) {
           try { localStorage.setItem(localKey, desc); } catch { /* quota */ }
-          setDescription(desc);
-        } else {
-          setDescription('Description not available.');
         }
+        setDescriptionState({
+          problemId: problem.id,
+          status: 'loaded',
+          value: desc ?? 'Description not available.',
+        });
       })
       .catch(() => {
-        setDescription('Description not available.');
-      })
-      .finally(() => setLoading(false));
-  }, [problem.id]); // eslint-disable-line react-hooks/exhaustive-deps
+        if (cancelled) return;
+        setDescriptionState({
+          problemId: problem.id,
+          status: 'loaded',
+          value: 'Description not available.',
+        });
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [currentState.status, localKey, needsFetch, problem.difficulty, problem.id, problem.title, problem.topicTags]);
+
+  const description = syncValue
+    ?? currentState.value
+    ?? (IS_LOCALHOST ? 'Description not available locally. View on LeetCode.' : '');
+  const loading = needsFetch && currentState.status !== 'loaded';
 
   return { description, loading };
 }

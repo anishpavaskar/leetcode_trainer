@@ -1933,12 +1933,12 @@ Output: true
 Explanation: ".*" means "zero or more (*) of any character (.)".
 
 Constraints:
-- 1 <= s.length <= 20
-- 1 <= p.length <= 20
+- 1 <= s.length <= 20
+- 1 <= p.length <= 20
 - s contains only lowercase English letters.
-- p contains only lowercase English letters, '.', and '*'.
+- p contains only lowercase English letters, '.', and '*'.
 - It is guaranteed for each appearance of the character '*', there will be a previous valid character to match.`,
-    constraints: "1 ≤ s.length <= 20, 1 ≤ p.length <= 20, s contains only lowercase English letters.",
+    constraints: "1 ≤ s.length <= 20, 1 ≤ p.length <= 20, s contains only lowercase English letters.",
     pattern: "Dynamic Programming",
     tier: 3,
     difficulty: "Hard",
@@ -2301,10 +2301,10 @@ Output:
 ]
 
 Constraints:
-- 1 <= candidates.length <= 100
-- 1 <= candidates[i] <= 50
+- 1 <= candidates.length <= 100
+- 1 <= candidates[i] <= 50
 - 1 <= target <= 30`,
-    constraints: "1 <= candidates.length ≤ 100, 1 <= candidates[i] ≤ 50, 1 ≤ target ≤ 30",
+    constraints: "1 <= candidates.length ≤ 100, 1 <= candidates[i] ≤ 50, 1 ≤ target ≤ 30",
     pattern: "Backtracking",
     tier: 2,
     difficulty: "Medium",
@@ -2336,8 +2336,8 @@ Output: "56088"
 Constraints:
 - 1 <= num1.length, num2.length <= 200
 - num1 and num2 consist of digits only.
-- Both num1 and num2 do not contain any leading zero, except the number 0 itself.`,
-    constraints: "1 ≤ num1.length, num2.length ≤ 200, num1 and num2 consist of digits only., Both num1 and num2 do not contain any leading zero, except the number 0 itself.",
+- Both num1 and num2 do not contain any leading zero, except the number 0 itself.`,
+    constraints: "1 ≤ num1.length, num2.length ≤ 200, num1 and num2 consist of digits only., Both num1 and num2 do not contain any leading zero, except the number 0 itself.",
     pattern: "Prefix Sum",
     tier: 2,
     difficulty: "Medium",
@@ -2773,8 +2773,8 @@ Output: [[],[0]]
 Constraints:
 - 1 <= nums.length <= 10
 - -10 <= nums[i] <= 10
-- All the numbers of nums are unique.`,
-    constraints: "1 ≤ nums.length ≤ 10, -10 ≤ nums[i] ≤ 10, All the numbers of nums are unique.",
+- All the numbers of nums are unique.`,
+    constraints: "1 ≤ nums.length ≤ 10, -10 ≤ nums[i] ≤ 10, All the numbers of nums are unique.",
     pattern: "Backtracking",
     tier: 2,
     difficulty: "Medium",
@@ -4971,7 +4971,7 @@ Constraints:
 - n == grid.length
 - n == grid[i].length
 - 1 <= n <= 50
-- 0 <= grid[i][j] < n2
+- 0 <= grid[i][j] < n^2
 - Each value grid[i][j] is unique.`,
     constraints: "n == grid.length, n == grid[i].length, 1 ≤ n ≤ 50",
     pattern: "Binary Search",
@@ -5272,9 +5272,9 @@ Output: 1
 Explanation: Root is considered as good.
 
 Constraints:
-- The number of nodes in the binary tree is in the range [1, 10^5].
+- The number of nodes in the binary tree is in the range [1, 10^5].
 - Each node's value is between [-10^4, 10^4].`,
-    constraints: "The number of nodes in the binary tree is in the range [1, 10^5]., Each node's value is between [-10^4, 10^4].",
+    constraints: "The number of nodes in the binary tree is in the range [1, 10^5]., Each node's value is between [-10^4, 10^4].",
     pattern: "DFS",
     tier: 2,
     difficulty: "Medium",

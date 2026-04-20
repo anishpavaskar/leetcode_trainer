@@ -83,7 +83,7 @@ export default function App() {
       if (authUser) handleAuthComplete(authUser);
     });
     return () => subscription.unsubscribe();
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  }, []);
 
   const handleAuthComplete = async (authUser: User) => {
     // Check if local data exists that should be migrated
@@ -285,6 +285,7 @@ export default function App() {
     }
 
     let problem: Problem;
+    let nextRetryInfo: { date: string; failureMode: string } | null = null;
     if (problemQueue.length > 0) {
       // Use queued problems (drill/retry mode)
       problem = problemQueue[0];
@@ -296,12 +297,12 @@ export default function App() {
         const allSessions = getSessions();
         const prevAttempt = historical.filter(a => a.problemId === problem.id).pop();
         const prevSession = allSessions.find(s => s.problems.some(p => p.problemId === problem.id));
-        setRetryInfo(prevAttempt ? {
+        nextRetryInfo = prevAttempt ? {
           date: prevSession?.date || 'unknown',
           failureMode: prevAttempt.failureMode,
-        } : null);
+        } : null;
       } else {
-        setRetryInfo(null);
+        nextRetryInfo = null;
       }
     } else {
       // Normal mode: select via algorithm
@@ -309,18 +310,19 @@ export default function App() {
       const historical = getAllAttempts();
       const comfortRange = eloSystem.getRecommendedRange().comfortable;
       problem = selectNextProblem(problems, session.problems, recentSessions, historical, { min: comfortRange.min, max: comfortRange.max });
-      setRetryInfo(null);
+      nextRetryInfo = null;
     }
 
+    setRetryInfo(nextRetryInfo);
     setCurrentProblem(problem);
     beginAttempt(problem, session, sessionMode, {
-      retryDate: retryInfo?.date ?? null,
-      retryFailureMode: retryInfo?.failureMode ?? null,
+      retryDate: nextRetryInfo?.date ?? null,
+      retryFailureMode: nextRetryInfo?.failureMode ?? null,
     });
     setProblemIndex(prev => prev + 1);
     resetProblemState();
     setPhase('CLASSIFY');
-  }, [beginAttempt, session, sessionTarget, problemQueue, sessionMode, retryInfo]);
+  }, [beginAttempt, eloSystem, problemQueue, session, sessionMode, sessionTarget]);
 
   // Global Esc handler — close settings if open
   useEffect(() => {

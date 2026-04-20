@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Problem, PatternType } from '../types';
 import PatternSelector from './PatternSelector';
 import ProblemDescription from './ProblemDescription';
@@ -43,7 +43,7 @@ export default function ClassifyPhase({ problem, scratchNotes, onNotesChange, on
     maxPercent: 80,
   });
 
-  const handleSubmit = () => {
+  const handleSubmit = useCallback(() => {
     if (!canSubmit || !selectedPattern) return;
     onSubmit({
       userPattern: selectedPattern,
@@ -52,9 +52,11 @@ export default function ClassifyPhase({ problem, scratchNotes, onNotesChange, on
       expectedSpaceComplexity: spaceComplexity,
       scratchNotes,
     });
-  };
+  }, [approach, canSubmit, onSubmit, scratchNotes, selectedPattern, spaceComplexity, timeComplexity]);
 
-  submitRef.current = handleSubmit;
+  useEffect(() => {
+    submitRef.current = handleSubmit;
+  }, [handleSubmit]);
 
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {

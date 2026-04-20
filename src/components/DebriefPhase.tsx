@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { StuckReason, LeetCodeResult } from '../types';
 
 interface DebriefPhaseProps {
@@ -40,7 +40,7 @@ export default function DebriefPhase({ result: initialResult, onSubmit }: Debrie
   const needsFailureMode = result === 'stuck' || result === 'partial' || result === 'timed_out';
   const canSubmit = !needsFailureMode || failureMode !== null;
 
-  const handleSubmit = () => {
+  const handleSubmit = useCallback(() => {
     if (!canSubmit) return;
     onSubmit({
       result,
@@ -48,10 +48,12 @@ export default function DebriefPhase({ result: initialResult, onSubmit }: Debrie
       leetcodeResult,
       notes: '',
     });
-  };
+  }, [canSubmit, failureMode, leetcodeResult, onSubmit, result]);
 
   const submitRef = useRef<(() => void) | null>(null);
-  submitRef.current = handleSubmit;
+  useEffect(() => {
+    submitRef.current = handleSubmit;
+  }, [handleSubmit]);
 
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
